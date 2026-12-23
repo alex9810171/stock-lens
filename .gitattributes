@@ -1,0 +1,13 @@
+# Same line endings on every computer
+* text=auto eol=lf
+
+# Windows batch files need CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Never convert these
+*.png binary
+*.jpg binary
+*.ico binary
+*.webp binary
+*.woff2 binary

@@ -1,0 +1,104 @@
+# stock-lens 交接說明
+
+台股個股分析網站。這份文件記錄已經決定的事、查證過的限制和目前進度，讓不同電腦上的開發可以直接接續。
+
+**換電腦前，請更新「目前進度」再推送。**
+
+## 目前進度
+
+更新日期：2026-12-23
+
+- 已完成：建立 repo、確認資料來源可用、確認部署與授權限制。
+- 尚未開始：網站程式碼。目前沒有 `package.json`，也還沒安裝任何套件。
+- 下一步：建立專案骨架，製作第一版的個股分析頁。
+
+## 已決定
+
+- 先做台股，第一版只做**上市**股票。上櫃股票的資料授權還沒查。
+- 第一版功能是**個股分析頁**：搜尋股票，顯示 K 線、均線、成交量、本益比、月營收、EPS、三大法人買賣超。
+- 網站公開放在 GitHub Pages。
+- AI 分析不使用付費 API。
+- Node.js 使用免安裝版，不改系統 PATH，不裝全域套件。
+- 盡量不使用會在使用者資料夾留下檔案的套件，真的需要時先詢問。
+
+## 建議中，尚未確認
+
+- 技術：React + TypeScript + Vite，K 線圖使用 Lightweight Charts（Apache-2.0，使用前確認標示來源的要求）。
+- 附一個點兩下就能啟動本機網站的腳本，並把快取指定到 `tools`。
+- 選股篩選器和策略回測留到之後的版本。
+
+## 部署限制
+
+- GitHub Pages 只放靜態檔，不執行 Node.js。Node.js 只用於開發，以及在 GitHub Actions 裡建置。
+- GitHub 免費帳號的 repo 必須是公開的，才能使用 Pages。
+- Pages 網站上限 1 GB，每月流量軟性上限 100 GB，不能用來經營線上生意。
+- 這個 repo 使用 SHA-1 格式。GitHub 的 SHA-256 repo 仍在公開預覽，而且未確認 Pages 是否支援。
+
+## 資料來源
+
+2026-12-23 實測可用。
+
+| 來源 | 內容 | 瀏覽器可直接呼叫 |
+|---|---|---|
+| `https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL` | 全部上市股票最新一日成交 | 否（沒有 CORS） |
+| `https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL` | 上市股票本益比、殖利率、股價淨值比 | 否 |
+| `https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes` | 上櫃股票最新一日成交 | 否 |
+| `https://api.finmindtrade.com/api/v4/data` | 歷史股價與基本面 | 是 |
+
+- 證交所與櫃買中心的日期是民國年格式，例如 `1151222` 是 2026-12-22。數字欄位是字串。
+- 證交所 OpenAPI 可能比櫃買中心晚一天更新，要以資料裡的日期為準。
+- FinMind 查詢範例：`?dataset=TaiwanStockPrice&data_id=2330&start_date=2021-12-23`
+- FinMind 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。
+- FinMind 不需 token 就能用的資料集：`TaiwanStockPrice`、`TaiwanStockPER`、`TaiwanStockMonthRevenue`、`TaiwanStockFinancialStatements`、`TaiwanStockInstitutionalInvestorsBuySell`、`TaiwanStockDividend`。
+- `TaiwanStockPriceAdj`（還原股價）要付費，所以 K 線是未還原的價格，除權息日會出現跳空。
+
+## 資料授權
+
+- **可以公開展示**：證交所「個股日成交資訊」採[政府資料開放授權條款第 1 版](https://data.gov.tw/dataset/11549)，要標明來源。
+- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。開發時只在本機使用。
+- **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
+- **待解決**：開放資料只有最新一日，沒有歷史股價。上線前要向證交所確認歷史資料能否公開展示，或從現在開始每天累積。
+- 其他要公開的資料集，上線前要逐一確認授權。
+
+## AI 分析
+
+1. 第一版：「複製給 AI」按鈕，把該股票的數據和提問整理好，由訪客貼到自己的 AI 工具。
+2. 之後：由 GitHub Actions 每天產生一次分析，把結果存成靜態檔。使用 Gemini 免費額度，或 Claude Max、Ultra、Team 方案附的每月 API 額度。
+
+原則：
+
+- API 金鑰只放在 GitHub Secrets 或本機的 `.env`，不能出現在網頁程式碼或 commit 裡。
+- 均線、漲跌幅、年增率等數字一律由程式計算，AI 只負責寫成文字。
+- 只整理和說明數據，不提供買賣建議，並註明不構成投資建議。
+- GitHub Models 已在 2026-07-30 停用，不要採用。
+
+## 開發環境
+
+Node.js 版本記在 `.nvmrc`。免安裝版的設定方式：
+
+1. 從 `https://nodejs.org/dist/v26.15.1/` 下載 `node-v26.15.1-win-x64.zip`，用同一頁的 `SHASUMS256.txt` 核對檢查碼。
+2. 解壓縮到和 `stock-lens` 同一層的 `tools` 資料夾，也就是 `..\tools\node-v26.15.1-win-x64\`。
+3. 每次開啟 PowerShell 時，在 `stock-lens` 資料夾執行：
+
+```powershell
+$tools = (Resolve-Path ..\tools).Path
+$env:Path = "$tools\node-v$((Get-Content .nvmrc).Trim())-win-x64;$env:Path"
+$env:npm_config_cache = "$tools\npm-cache"
+$env:npm_config_update_notifier = 'false'
+$env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
+```
+
+這些設定只在該視窗有效，快取會留在 `tools`，不寫進使用者資料夾。PowerShell 若擋下 `npm`，改用 `npm.cmd`。
+
+## 兩台電腦輪流開發
+
+- 開始前：`git pull --ff-only`，再開新的對話，讓工具讀到最新的交接內容。如果 `package-lock.json` 有變動，再執行 `npm install`。
+- 離開前：更新「目前進度」，提交並推送，做到一半也可以。
+- `package-lock.json` 要提交；`node_modules` 和 `.env` 不提交。
+- 兩台電腦可能使用不同的開發工具，對話紀錄不會互通，重要決定都要寫進這份文件。
+
+## Commit 規則
+
+- commit 訊息和 PR 說明只寫變更內容，不加共同作者（`Co-authored-by`）或工具產生的附註。
+- 不更改 git 的作者名稱和 email 設定。
+- 推送前先檢查最近的 commit：`git log -3 --format="%h %an <%ae>%n%B"`

@@ -6,6 +6,11 @@ export type StockData<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T }
 
+export interface StockSource<T> {
+  state: StockData<T>
+  retry: () => void
+}
+
 /**
  * 載入一檔股票最近幾個月的資料，並處理載入中、錯誤和重試。
  * fetcher 要定義在元件外面，否則每次重新繪製都會再查詢一次。
@@ -14,7 +19,7 @@ export function useStockData<T>(
   fetcher: (code: string, startDate: string) => Promise<T>,
   code: string,
   months: number,
-): { state: StockData<T>; retry: () => void } {
+): StockSource<T> {
   const [state, setState] = useState<StockData<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 

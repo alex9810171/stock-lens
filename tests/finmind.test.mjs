@@ -35,14 +35,33 @@ test('略過沒有成交價的日子', () => {
   )
 })
 
+test('前一天沒有成交價時不計漲跌，也不當成除權息', () => {
+  const prices = parseDailyPrices([
+    row('2026-02-06', 10.05, 0.1),
+    row('2026-02-09', 0, 0),
+    row('2026-02-10', 10.15, 0),
+    row('2026-02-11', 10.2, 0.05),
+  ])
+  assert.deepEqual(
+    prices.map(({ change, adjusted }) => [change, adjusted]),
+    [
+      [0.1, false],
+      [null, false],
+      [0.05, false],
+    ],
+  )
+})
+
 test('除息日不當成平盤', () => {
   const [, exDividend] = parseDailyPrices([row('2026-12-09', 2120, 10), row('2026-12-10', 2110, 0)])
   assert.equal(exDividend.change, null)
+  assert.equal(exDividend.adjusted, true)
 })
 
 test('股票分割日保留和參考價相比的漲跌', () => {
   const [, split] = parseDailyPrices([row('2025-06-10', 188.65, 1), row('2025-06-18', 47.57, 0.41)])
   assert.equal(split.change, 0.41)
+  assert.equal(split.adjusted, true)
 })
 
 const realFetch = globalThis.fetch
@@ -52,8 +71,6 @@ afterEach(() => {
 const load = (code) => fetchDailyPrices(code, '2026-01-01')
 
 test('查詢失敗時顯示中文原因', async () => {
-  globalThis.fetch = async () => new Response('{}', { status: 402 })
-  await assert.rejects(load('T1'), /查詢次數已用完/)
   globalThis.fetch = async () => new Response('{}', { status: 500 })
   await assert.rejects(load('T1'), /HTTP 500/)
   globalThis.fetch = async () => new Response('{}')
@@ -61,7 +78,7 @@ test('查詢失敗時顯示中文原因', async () => {
   globalThis.fetch = async () => {
     throw new TypeError('Failed to fetch')
   }
-  await assert.rejects(load('T1'), /無法連線到 FinMind/)
+  await assert.rejects(load('T1'), /查詢次數已用完，或是網路中斷/)
 })
 
 test('相同的查詢只送出一次，失敗後可以重試', async () => {

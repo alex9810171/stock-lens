@@ -1,29 +1,27 @@
 import { useState } from 'react'
-import { fetchValuations } from '../lib/finmind.ts'
 import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { summarize, type Valuation } from '../lib/fundamentals.ts'
+import { HISTORY_MONTHS } from '../lib/history.ts'
+import type { StockSource } from '../lib/useStockData.ts'
 import { DataTable } from './DataTable.tsx'
 import { LoadedData } from './LoadedData.tsx'
 import { MiniChart } from './MiniChart.tsx'
 import { Readout } from './Readout.tsx'
+import { SectionFrame } from './SectionFrame.tsx'
+import { Stats } from './Stats.tsx'
 
-const YEARS = 3
-const TABLE_DAYS = 20
+const YEARS = HISTORY_MONTHS.valuations / 12
+const TABLE_DAYS = 60
 
-export function ValuationSection({ code }: { code: string }) {
+export function ValuationSection({ source }: { source: StockSource<Valuation[]> }) {
   return (
-    <section className="panel" aria-label="本益比">
-      <h2>本益比</h2>
-      <LoadedData
-        fetcher={fetchValuations}
-        code={code}
-        months={YEARS * 12}
-        name="本益比"
-        emptyText="沒有本益比資料。ETF 等商品沒有這項資料。"
-      >
-        {(rows) => <Details rows={rows} />}
-      </LoadedData>
-    </section>
+    <LoadedData
+      source={source}
+      name="本益比"
+      emptyText="沒有本益比資料。ETF 等商品沒有這項資料。"
+    >
+      {(rows) => <Details rows={rows} />}
+    </LoadedData>
   )
 }
 
@@ -44,60 +42,75 @@ function Details({ rows }: { rows: Valuation[] }) {
   const range = summarize(rows.map((row) => row.per))
 
   return (
-    <>
-      <p className="headline">
-        <strong>{latest.per === null ? '目前沒有本益比' : formatRatio(latest.per)}</strong>
-        <span className="muted">
-          {latest.date}
-          {latest.per === null && '，通常是近四季合計虧損'}
-        </span>
-      </p>
-      <Readout
-        items={[
-          { label: '日期', value: shown.date },
-          { label: '本益比', value: formatRatio(shown.per) },
-          { label: '股價淨值比', value: formatRatio(shown.pbr) },
-          { label: '殖利率', value: formatPercent(shown.dividendYield) },
-        ]}
-      />
-      {range ? (
+    <SectionFrame
+      label="本益比"
+      lead={
         <>
-          <MiniChart
-            kind="line"
-            label={`近 ${YEARS} 年本益比走勢，最低 ${formatPrice(range.min)}，最高 ${formatPrice(range.max)}`}
-            points={rows.map((row, index) => ({
-              key: row.date,
-              value: row.per,
-              tick: tickOf(rows, index),
-            }))}
-            formatAxis={formatAxisNumber}
-            selected={selected}
-            onSelect={setSelected}
-          />
-          <p className="muted note">
-            近 {YEARS} 年最低 {formatPrice(range.min)}、中位數 {formatPrice(range.median)}、最高{' '}
-            {formatPrice(range.max)} 倍。沒有本益比的期間會留白。
+          <h2>本益比</h2>
+          <p className="headline">
+            <strong>{latest.per === null ? '目前沒有本益比' : formatRatio(latest.per)}</strong>
+            <span className="muted">
+              {latest.date}
+              {latest.per === null && '，通常是近四季合計虧損'}
+            </span>
           </p>
         </>
-      ) : (
-        <p className="message">近 {YEARS} 年都沒有本益比。</p>
-      )}
-      <DataTable
-        summary={`最近 ${TABLE_DAYS} 個交易日的數值`}
-        headings={['日期', '本益比', '股價淨值比', '殖利率']}
-        rows={rows
-          .slice(-TABLE_DAYS)
-          .reverse()
-          .map((row) => ({
-            key: row.date,
-            cells: [
-              row.date,
-              formatPrice(row.per),
-              formatPrice(row.pbr),
-              formatPercent(row.dividendYield),
-            ],
-          }))}
-      />
-    </>
+      }
+      chart={
+        <>
+          <Readout
+            items={[
+              { label: '日期', value: shown.date },
+              { label: '本益比', value: formatRatio(shown.per) },
+              { label: '股價淨值比', value: formatRatio(shown.pbr) },
+              { label: '殖利率', value: formatPercent(shown.dividendYield) },
+            ]}
+          />
+          {range ? (
+            <>
+              <MiniChart
+                kind="line"
+                label={`近 ${YEARS} 年本益比走勢，最低 ${formatPrice(range.min)}，最高 ${formatPrice(range.max)}`}
+                points={rows.map((row, index) => ({
+                  key: row.date,
+                  value: row.per,
+                  tick: tickOf(rows, index),
+                }))}
+                formatAxis={formatAxisNumber}
+                selected={selected}
+                onSelect={setSelected}
+              />
+              <Stats
+                items={[
+                  { label: `近 ${YEARS} 年最低`, value: formatPrice(range.min) },
+                  { label: `近 ${YEARS} 年中位數`, value: formatPrice(range.median) },
+                  { label: `近 ${YEARS} 年最高`, value: formatPrice(range.max) },
+                ]}
+              />
+            </>
+          ) : (
+            <p className="message">近 {YEARS} 年都沒有本益比。</p>
+          )}
+        </>
+      }
+      table={
+        <DataTable
+          headings={['日期', '本益比', '股價淨值比', '殖利率']}
+          rows={rows
+            .slice(-TABLE_DAYS)
+            .reverse()
+            .map((row) => ({
+              key: row.date,
+              cells: [
+                row.date,
+                formatPrice(row.per),
+                formatPrice(row.pbr),
+                formatPercent(row.dividendYield),
+              ],
+            }))}
+        />
+      }
+      note="虧損的公司沒有本益比，圖上會留白。"
+    />
   )
 }

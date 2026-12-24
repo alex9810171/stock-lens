@@ -1,14 +1,23 @@
 import { useMemo, useState } from 'react'
 import { monthsBefore } from '../lib/dates.ts'
-import { fetchDailyPrices } from '../lib/finmind.ts'
-import { directionOf, formatChange, formatLots, formatPrice } from '../lib/format.ts'
-import { changePercent, movingAverage, type DailyPrice } from '../lib/prices.ts'
+import {
+  directionOf,
+  formatChange,
+  formatLots,
+  formatPercent,
+  formatPrice,
+} from '../lib/format.ts'
+import { trailingEps } from '../lib/fundamentals.ts'
+import { changePercent, movingAverage, yearRange, type DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
+import { describe, type StockSources } from '../lib/useStock.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
+import { DataTable } from './DataTable.tsx'
 import { LoadedData } from './LoadedData.tsx'
 import { PriceChart } from './PriceChart.tsx'
-import { PriceTable } from './PriceTable.tsx'
 import { Readout } from './Readout.tsx'
+import { SectionFrame } from './SectionFrame.tsx'
+import { Stats } from './Stats.tsx'
 
 const AVERAGES = [
   { period: 5, color: '#d98e00' },
@@ -23,12 +32,11 @@ const RANGES = [
   { label: '3 年', value: 36 },
 ]
 
-// 多抓 4 個月，讓 3 年範圍的起點也有 60 日均線
-const HISTORY_MONTHS = 36 + 4
-const TABLE_DAYS = 20
+const TABLE_DAYS = 60
 
 interface Props {
   stock: Stock
+  sources: StockSources
   /** 走勢圖顯示最近幾個月 */
   months: number
   onMonthsChange: (months: number) => void
@@ -37,9 +45,7 @@ interface Props {
 export function PriceSection(props: Props) {
   return (
     <LoadedData
-      fetcher={fetchDailyPrices}
-      code={props.stock.code}
-      months={HISTORY_MONTHS}
+      source={props.sources.prices}
       name="股價"
       emptyText="這檔股票沒有可用的股價資料。"
     >
@@ -48,7 +54,7 @@ export function PriceSection(props: Props) {
   )
 }
 
-function Details({ stock, months, onMonthsChange, prices }: Props & { prices: DailyPrice[] }) {
+function Details({ stock, sources, months, onMonthsChange, prices }: Props & { prices: DailyPrice[] }) {
   const [hovered, setHovered] = useState<number | null>(null)
 
   const averages = useMemo(() => {
@@ -59,57 +65,95 @@ function Details({ stock, months, onMonthsChange, prices }: Props & { prices: Da
   const latest = prices.at(-1)!
   const index = hovered !== null && prices[hovered] ? hovered : prices.length - 1
   const shown = prices[index]!
+  const { highest, lowest } = yearRange(prices)
 
   const rangeStart = monthsBefore(latest.date, months)
   const firstVisible = prices.findIndex((price) => price.date >= rangeStart)
 
   return (
-    <>
-      <p className="quote">
-        <strong>{formatPrice(latest.close)}</strong>
-        <span className={directionOf(latest.change)}>
-          {formatChange(latest.change, changePercent(latest))}
-        </span>
-        <span className="muted">{latest.date} 收盤</span>
-      </p>
-
-      <section className="panel" aria-label="股價走勢">
-        <div className="toolbar">
-          <ChoiceButtons
-            label="顯示範圍"
-            options={RANGES}
-            value={months}
-            onChange={onMonthsChange}
+    <SectionFrame
+      label="股價走勢"
+      lead={
+        <ChoiceButtons
+          label="顯示範圍"
+          options={RANGES}
+          value={months}
+          onChange={onMonthsChange}
+        />
+      }
+      chart={
+        <>
+          <Readout
+            items={[
+              { label: '日期', value: shown.date },
+              { label: '開', value: formatPrice(shown.open) },
+              { label: '高', value: formatPrice(shown.high) },
+              { label: '低', value: formatPrice(shown.low) },
+              { label: '收', value: formatPrice(shown.close) },
+              { label: '量', value: formatLots(shown.volume) },
+              ...averages.map(({ period, color, values }) => ({
+                label: `${period} 日均線`,
+                value: formatPrice(values[index]),
+                color,
+              })),
+            ]}
           />
-          <span className="muted">空心紅 K 為收漲，實心綠 K 為收跌（與當日開盤相比）</span>
-        </div>
-        <Readout
-          items={[
-            { label: '日期', value: shown.date },
-            { label: '開', value: formatPrice(shown.open) },
-            { label: '高', value: formatPrice(shown.high) },
-            { label: '低', value: formatPrice(shown.low) },
-            { label: '收', value: formatPrice(shown.close) },
-            { label: '量', value: formatLots(shown.volume) },
-            ...averages.map(({ period, color, values }) => ({
-              label: `${period} 日均線`,
-              value: formatPrice(values[index]),
-              color,
-            })),
-          ]}
+          <PriceChart
+            label={`${stock.name}（${stock.code}）日 K 線、均線與成交量，數值可切換到表格查看`}
+            prices={prices}
+            averages={averages}
+            firstVisible={firstVisible}
+            onHover={setHovered}
+          />
+          <Stats
+            items={[
+              { label: '近 1 年最高', value: formatPrice(highest.high) },
+              { label: '近 1 年最低', value: formatPrice(lowest.low) },
+              {
+                label: '本益比',
+                value: describe(sources.valuations, (_, { per }) => formatPrice(per)),
+              },
+              {
+                label: '股價淨值比',
+                value: describe(sources.valuations, (_, { pbr }) => formatPrice(pbr)),
+              },
+              {
+                label: '殖利率',
+                value: describe(sources.valuations, (_, row) => formatPercent(row.dividendYield)),
+              },
+              {
+                label: '近四季 EPS',
+                value: describe(sources.eps, (rows) =>
+                  formatPrice(trailingEps(rows, rows.length - 1)),
+                ),
+              },
+            ]}
+          />
+        </>
+      }
+      table={
+        <DataTable
+          headings={['日期', '開盤', '最高', '最低', '收盤', '漲跌', '成交量']}
+          rows={prices
+            .slice(-TABLE_DAYS)
+            .reverse()
+            .map((price) => ({
+              key: price.date,
+              cells: [
+                price.date,
+                formatPrice(price.open),
+                formatPrice(price.high),
+                formatPrice(price.low),
+                formatPrice(price.close),
+                <span className={directionOf(price.change)}>
+                  {price.change === null ? '—' : formatChange(price.change, changePercent(price))}
+                </span>,
+                formatLots(price.volume),
+              ],
+            }))}
         />
-        <PriceChart
-          label={`${stock.name}（${stock.code}）日 K 線、均線與成交量，最近 ${TABLE_DAYS} 日的數值列在下方表格`}
-          prices={prices}
-          averages={averages}
-          firstVisible={firstVisible}
-          onHover={setHovered}
-        />
-        <p className="muted note">
-          股價未還原，除權息或股票分割時會出現跳空，均線也會受影響。上圖為股價（元），下圖為成交量（張）。
-        </p>
-        <PriceTable prices={prices} days={TABLE_DAYS} />
-      </section>
-    </>
+      }
+      note="空心紅 K 為收漲，實心綠 K 為收跌（與當日開盤相比）。股價未還原，除權息或分割時會跳空。"
+    />
   )
 }

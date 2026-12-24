@@ -8,9 +8,9 @@
 
 更新日期：2026-12-25
 
-- 已完成：專案骨架、股票搜尋、日 K 線、5／20／60 日均線、成交量、本益比、月營收、EPS、三大法人買賣超。
-- 尚未開始：「複製給 AI」按鈕、部署。
-- 下一步：製作「複製給 AI」按鈕。
+- 已完成：專案骨架、股票搜尋、日 K 線、5／20／60 日均線、成交量、本益比、月營收、EPS、三大法人買賣超、右側「問 AI」欄。第一版規劃的功能都已完成。
+- 尚未開始：部署。
+- 下一步：解決「資料授權」的待解決事項，決定上線後的資料來源，才能部署。
 - 目前所有股票資料都由瀏覽器直接向 FinMind 查詢，只能在本機使用。上線前要先解決「資料授權」列出的問題。
 
 ## 已決定
@@ -19,7 +19,8 @@
 - 第一版功能是**個股分析頁**：搜尋股票，顯示 K 線、均線、成交量、本益比、月營收、EPS、三大法人買賣超。
 - 網站公開放在 GitHub Pages。
 - 技術：React + TypeScript + Vite，K 線圖使用 Lightweight Charts。
-- AI 分析不使用付費 API。
+- 版面參考 Google 財經和 Yahoo 股市：左側功能選單、中間視窗、右側「問 AI」欄。用按鈕切換內容，電腦上不需要上下捲動。
+- AI 分析不使用付費 API。「問 AI」欄只整理問題和數據並複製，由使用者自己的 AI 工具回答，不在網頁裡顯示回答。
 - Node.js 使用免安裝版，不改系統 PATH，不裝全域套件。
 - 盡量不使用會在使用者資料夾留下檔案的套件，真的需要時先詢問。
 
@@ -48,11 +49,12 @@
 - 證交所與櫃買中心的日期是民國年格式，例如 `1151222` 是 2026-12-22。數字欄位是字串。
 - 證交所 OpenAPI 可能比櫃買中心晚一天更新，要以資料裡的日期為準。
 - FinMind 查詢範例：`?dataset=TaiwanStockPrice&data_id=2330&start_date=2021-12-23`
-- FinMind 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。開一檔股票會查詢 5 次，所以沒有 token 時每小時約可看 60 檔。
+- FinMind 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。開一檔股票會查詢 5 次，所以沒有 token 時每小時約可看 60 檔，重新整理頁面也會重新計算。
+- 查詢次數用完時，FinMind 回應 402 但沒有 CORS 標頭，瀏覽器會當成連線失敗，程式無法區分這兩種情況。大量測試前要先估算次數。
 - FinMind 不需 token 就能用的資料集：`TaiwanStockPrice`、`TaiwanStockPER`、`TaiwanStockMonthRevenue`、`TaiwanStockFinancialStatements`、`TaiwanStockInstitutionalInvestorsBuySell`、`TaiwanStockDividend`。
 - `TaiwanStockPriceAdj`（還原股價）要付費，所以 K 線是未還原的價格，除權息日會出現跳空。
 - `TaiwanStockPrice` 在沒有成交價的日子，開高低收都是 0，程式會略過這些日子。
-- `TaiwanStockPrice` 的 `spread` 是和參考價相比的漲跌，但除權息日固定是 0。這時程式不計漲跌，避免誤當成平盤。
+- `TaiwanStockPrice` 的 `spread` 是和參考價相比的漲跌，但除權息日固定是 0。這時程式不計漲跌，避免誤當成平盤。前一天沒有成交價時，`spread` 也是 0，程式會和除權息日分開處理。
 - `TaiwanStockPER` 在虧損時本益比是 0，證交所則留空，程式視為沒有本益比。2026-12-25 抽查 12 檔，本益比、股價淨值比和殖利率都與證交所 `BWIBBU_ALL` 相符。
 - `TaiwanStockMonthRevenue` 的 `date` 是公布月份，所屬月份要看 `revenue_year` 和 `revenue_month`。金融業的月營收可能是負數。
 - `TaiwanStockFinancialStatements` 的 EPS 是單季數值，第四季由全年推算。有些公司上市前只公布半年報（例如邁科 6831），標示為第二季或第四季的數值其實是半年合計，程式會排除。
@@ -72,27 +74,34 @@
 
 | 位置 | 內容 |
 |---|---|
-| `src/components` | 畫面。`StockView` 只排列各個區塊，每個區塊一個檔案，例如 `PriceSection` |
-| `src/components` 共用元件 | `LoadedData` 載入與錯誤訊息、`MiniChart` 長條圖和折線圖、`DataTable` 數值表、`Readout` 讀數列、`ChoiceButtons` 按鈕 |
-| `src/lib/useStockData.ts` | 載入中、錯誤和重試，由 `LoadedData` 使用 |
+| `src/App.tsx` | 上方搜尋列、整體版面、資料來源說明 |
+| `src/components/StockPage.tsx` | 三欄：`SideMenu`、中間視窗、`Assistant`（問 AI） |
+| `src/components/*Section.tsx` | 中間視窗，每個功能一個檔案，都使用 `SectionFrame` 切換圖表和表格 |
+| `src/components` 共用元件 | `LoadedData` 載入與錯誤訊息、`MiniChart` 長條圖和折線圖、`DataTable` 表格、`Readout` 讀數列、`Stats` 重點數字、`ChoiceButtons` 按鈕、`Icon` 圖示 |
+| `src/lib/route.ts` | 功能清單和網址格式，例如 `#2330/revenue` |
+| `src/lib/useStock.ts` | 載入一檔股票的所有資料，選單、視窗和重點數字共用 |
 | `src/lib/finmind.ts` | FinMind 的查詢、快取、欄位名稱和資料特例，其他檔案不碰 FinMind 的格式 |
+| `src/lib/history.ts` | 每種資料的查詢範圍。畫面和 `promptData.ts` 要用相同範圍，才能共用查詢結果 |
+| `src/lib/questions.ts` | 「問 AI」的建議問題，依目前功能不同 |
+| `src/lib/aiPrompt.ts` | 產生要貼給 AI 的文字 |
 | `src/lib` 其他檔案 | 計算、搜尋和顯示格式 |
 | `scripts` | 在電腦上執行的資料更新，不會進到網頁 |
 | `tests` | 測試 |
 
-- 新增資料時：在 `finmind.ts` 加查詢和格式轉換，在 `components` 用 `LoadedData` 做一個區塊，再放進 `StockView`。
+- 新增功能時：在 `finmind.ts` 加查詢和格式轉換，在 `history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加選單項目，再做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
+- 版面有三種寬度：1180 px 以上是三欄；以下「問 AI」改成從右側滑出；760 px 以下選單變成上方分頁，整頁一起捲動。改版面後，1366×641 的筆電畫面也要確認不必捲動。
 - `scripts` 和 `tests` 是 `.mjs`，沒有型別檢查。開始產生更多資料檔時改成 TypeScript。
-- `finmind.ts` 超過約 300 行時，依資料種類拆開。加入選股篩選或策略回測時，再依功能分資料夾並加入路由。
+- `finmind.ts` 超過約 300 行時，依資料種類拆開。加入選股篩選或策略回測時，再依功能分資料夾並加入路由套件。
 
 ## 圖表
 
 - K 線圖使用 Lightweight Charts，其他圖表使用自製的 `MiniChart`。
-- Lightweight Charts 的授權要求標示 TradingView：圖上的標誌和頁尾的版權文字、連結都不能移除。
+- Lightweight Charts 的授權要求標示 TradingView：圖上的標誌，以及左下角的版權文字和連結都不能移除。
 - 依台股慣例紅漲綠跌。上漲用空心、下跌用實心，漲跌另加箭頭和正負號，不靠顏色也能分辨。
 
 ## AI 分析
 
-1. 第一版：「複製給 AI」按鈕，把該股票的數據和提問整理好，由訪客貼到自己的 AI 工具。
+1. 第一版（已完成）：「問 AI」欄，把該股票的數據和提問整理好，由訪客貼到自己的 AI 工具。第一個問題會附上數據，追問時預設只複製問題。某一項資料載入失敗時，會在文字裡寫明，請 AI 不要推測。
 2. 之後：由 GitHub Actions 每天產生一次分析，把結果存成靜態檔。使用 Gemini 免費額度，或 Claude Max、Ultra、Team 方案附的每月 API 額度。
 
 原則：

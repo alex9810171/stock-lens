@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { searchStocks, type Stock } from '../lib/stocks.ts'
+import { Icon } from './Icon.tsx'
 
 interface Props {
   stocks: Stock[]
@@ -39,13 +40,14 @@ export function StockSearch({ stocks, onSelect }: Props) {
   return (
     <div className="search">
       <label htmlFor={`${id}-input`}>搜尋上市股票</label>
+      <Icon name="search" />
       <input
         id={`${id}-input`}
         type="text"
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder="輸入代號或名稱，例如 2330"
+        placeholder="搜尋股票代號或名稱，例如 2330"
         aria-expanded={showList}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"

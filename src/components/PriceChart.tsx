@@ -126,5 +126,10 @@ export function PriceChart({ label, prices, averages, firstVisible, onHover }: P
       .setVisibleLogicalRange({ from: firstVisible - 0.5, to: prices.length + 0.5 })
   }, [prices, averages, onHover, firstVisible])
 
-  return <div ref={container} className="chart" role="group" aria-label={label} />
+  return (
+    <div className="chart" role="group" aria-label={label}>
+      {/* 內層用絕對定位，圖表才不會反過來撐大外層 */}
+      <div ref={container} />
+    </div>
+  )
 }

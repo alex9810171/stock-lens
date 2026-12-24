@@ -29,18 +29,19 @@ function fetchRows<Row>(dataset: string, code: string, startDate: string): Promi
 async function requestRows(url: string): Promise<unknown[]> {
   try {
     const response = await fetch(url)
-    if (response.status === 402) {
-      throw new Error('FinMind 每小時的查詢次數已用完，請稍後再試。')
-    }
     if (!response.ok) throw new Error(`FinMind 回應錯誤（HTTP ${response.status}）。`)
 
     const body: { data?: unknown } = await response.json()
     if (!Array.isArray(body.data)) throw new Error('FinMind 回傳的資料格式不正確。')
     return body.data
   } catch (error) {
-    // fetch 連線失敗時丟出 TypeError，原始訊息是英文
+    // 查詢次數用完時，FinMind 的 402 回應沒有 CORS 標頭，瀏覽器會擋下並丟出 TypeError，
+    // 和斷線無法區分，所以兩種可能都要說明
     if (error instanceof TypeError) {
-      throw new Error('無法連線到 FinMind，請檢查網路。', { cause: error })
+      throw new Error(
+        '拿不到 FinMind 的資料。可能是每小時 300 次的查詢次數已用完，或是網路中斷，請稍後再試。',
+        { cause: error },
+      )
     }
     throw error
   }
@@ -59,12 +60,21 @@ interface PriceRow {
 
 export function parseDailyPrices(rows: PriceRow[]): DailyPrice[] {
   const prices: DailyPrice[] = []
+  let followsGap = true
   for (const row of rows) {
     // 沒有成交價的日子，四個價格都是 0，畫出來會變成跌到 0 元
-    if (!(row.open > 0 && row.max > 0 && row.min > 0 && row.close > 0)) continue
+    if (!(row.open > 0 && row.max > 0 && row.min > 0 && row.close > 0)) {
+      followsGap = true
+      continue
+    }
     const previousClose = prices.at(-1)?.close
-    // 除權息日的 spread 固定是 0，但收盤價和前一日不同，不能當成平盤
+    // 除權息日，以及前一天沒有成交價時，spread 都固定是 0。收盤價有變動就不能當成平盤
     const missingReference = row.spread === 0 && row.close !== previousClose
+    // 參考價和前一日收盤價不同，就是除權息或分割。前一天沒有成交價時無法判斷
+    const adjusted =
+      !followsGap &&
+      previousClose !== undefined &&
+      Math.abs(row.close - row.spread - previousClose) > 0.011
     prices.push({
       date: row.date,
       open: row.open,
@@ -73,7 +83,9 @@ export function parseDailyPrices(rows: PriceRow[]): DailyPrice[] {
       close: row.close,
       volume: row.Trading_Volume,
       change: missingReference ? null : row.spread,
+      adjusted,
     })
+    followsGap = false
   }
   return prices
 }

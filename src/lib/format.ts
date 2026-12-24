@@ -57,5 +57,5 @@ export function formatChange(change: number | null, percent: number | null): str
   return `${arrow} ${sign}${decimal.format(Math.abs(change))}（${sign}${decimal.format(Math.abs(percent))}%）`
 }
 
-export const directionOf = (change: number | null) =>
+export const directionOf = (change: number | null): 'up' | 'down' | 'flat' =>
   change === null || change === 0 ? 'flat' : change > 0 ? 'up' : 'down'

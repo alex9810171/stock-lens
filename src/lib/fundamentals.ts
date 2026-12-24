@@ -50,3 +50,22 @@ export function summarize(values: (number | null)[]) {
   const median = (sorted[Math.ceil(middle) - 1]! + sorted[Math.floor(middle)]!) / 2
   return { min: sorted[0]!, median, max: sorted.at(-1)! }
 }
+
+/** 加上去年同月營收和年增率 */
+export function withRevenueGrowth(rows: MonthlyRevenue[]) {
+  const revenueByMonth = new Map(rows.map((row) => [row.month, row.revenue]))
+  return rows.map((row) => {
+    const previous = revenueByMonth.get(lastYear(row.month))
+    return { ...row, previous, growth: growthRate(row.revenue, previous) }
+  })
+}
+
+/** 加上年增率和近四季合計 */
+export function withEpsGrowth(rows: QuarterlyEps[]) {
+  const epsByDate = new Map(rows.map((row) => [row.date, row.eps]))
+  return rows.map((row, index) => ({
+    ...row,
+    growth: growthRate(row.eps, epsByDate.get(lastYear(row.date))),
+    trailing: trailingEps(rows, index),
+  }))
+}

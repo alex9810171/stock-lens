@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import { useId, type PointerEvent } from 'react'
 import { SERIES } from '../lib/colors.ts'
 import { niceTicks } from '../lib/ticks.ts'
 
@@ -23,6 +23,7 @@ interface Props {
 
 /** 長條圖或折線圖。長條圖一定從 0 開始，折線圖只顯示數值所在的範圍。 */
 export function MiniChart({ kind, label, points, formatAxis, selected, onSelect }: Props) {
+  const gradient = useId()
   const values = points.flatMap(({ value }) => (value === null ? [] : [value]))
   if (kind === 'bars') values.push(0)
   const ticks = niceTicks(Math.min(...values), Math.max(...values))
@@ -40,6 +41,7 @@ export function MiniChart({ kind, label, points, formatAxis, selected, onSelect 
   }
 
   const active = selected === null ? undefined : points[selected]
+  const segments = kind === 'line' ? connectedSegments(points, x, y) : []
 
   return (
     <div className="mini-chart" role="img" aria-label={label}>
@@ -77,7 +79,20 @@ export function MiniChart({ kind, label, points, formatAxis, selected, onSelect 
           )
         ) : (
           <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path d={linePath(points, x, y)} stroke={SERIES} vectorEffect="non-scaling-stroke" />
+            <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={SERIES} stopOpacity="0.22" />
+              <stop offset="1" stopColor={SERIES} stopOpacity="0" />
+            </linearGradient>
+            {segments.map((segment) => {
+              const line = segment.map(([left, top]) => `${left} ${top}`).join('L')
+              const [start, end] = [segment[0]![0], segment.at(-1)![0]]
+              return (
+                <g key={start}>
+                  <path d={`M${start} 100L${line}L${end} 100Z`} fill={`url(#${gradient})`} />
+                  <path className="line" d={`M${line}`} stroke={SERIES} vectorEffect="non-scaling-stroke" />
+                </g>
+              )
+            })}
           </svg>
         )}
         {kind === 'line' && active?.value != null && (
@@ -102,13 +117,24 @@ const cursorStyle = (kind: Props['kind'], index: number, count: number) =>
     ? { left: `${(index / count) * 100}%`, width: `${100 / count}%` }
     : { left: `${((index + 0.5) / count) * 100}%` }
 
-function linePath(points: ChartPoint[], x: (index: number) => number, y: (value: number) => number) {
-  let connected = false
-  return points
-    .map(({ value }, index) => {
-      const command = value === null ? '' : `${connected ? 'L' : 'M'}${x(index)} ${y(value)}`
-      connected = value !== null
-      return command
-    })
-    .join('')
+/** 把折線在沒有數值的地方斷開，每一段是連續的座標 */
+function connectedSegments(
+  points: ChartPoint[],
+  x: (index: number) => number,
+  y: (value: number) => number,
+) {
+  const segments: [number, number][][] = []
+  let current: [number, number][] | null = null
+  points.forEach(({ value }, index) => {
+    if (value === null) {
+      current = null
+      return
+    }
+    if (!current) {
+      current = []
+      segments.push(current)
+    }
+    current.push([x(index), y(value)])
+  })
+  return segments
 }

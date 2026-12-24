@@ -13,6 +13,8 @@ export interface MonthlyRevenue {
   month: string
   /** 新台幣元。金融業可能是負數。 */
   revenue: number
+  /** 證交所公告附帶的去年同月營收。公司重編過時，會和去年公布的數字不同，計算年增率要優先使用。 */
+  previous?: number
 }
 
 export interface QuarterlyEps {
@@ -55,7 +57,7 @@ export function summarize(values: (number | null)[]) {
 export function withRevenueGrowth(rows: MonthlyRevenue[]) {
   const revenueByMonth = new Map(rows.map((row) => [row.month, row.revenue]))
   return rows.map((row) => {
-    const previous = revenueByMonth.get(lastYear(row.month))
+    const previous = row.previous ?? revenueByMonth.get(lastYear(row.month))
     return { ...row, previous, growth: growthRate(row.revenue, previous) }
   })
 }

@@ -1,4 +1,5 @@
 import type { ViewId } from './route.ts'
+import { USES_FINMIND } from './source.ts'
 
 export interface Suggestion {
   label: string
@@ -8,8 +9,9 @@ export interface Suggestion {
 
 export const SUMMARY: Suggestion = {
   label: '整理近況重點',
-  question:
-    '請整理這檔股票的近況。依序說明股價與均線、本益比、營收、EPS、三大法人，最後列出彼此矛盾或值得進一步查證的地方。',
+  question: `請整理這檔股票的近況。依序說明股價與均線、本益比、營收、EPS${
+    USES_FINMIND ? '、三大法人' : ''
+  }，最後列出彼此矛盾或值得進一步查證的地方。`,
 }
 
 /** 依照中間視窗正在看的內容，提供相關的問題 */

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { periodLabel } from '../lib/dates.ts'
 import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { summarize, type Valuation } from '../lib/fundamentals.ts'
 import { HISTORY_MONTHS } from '../lib/history.ts'
@@ -10,7 +11,6 @@ import { Readout } from './Readout.tsx'
 import { SectionFrame } from './SectionFrame.tsx'
 import { Stats } from './Stats.tsx'
 
-const YEARS = HISTORY_MONTHS.valuations / 12
 const TABLE_DAYS = 60
 
 export function ValuationSection({ source }: { source: StockSource<Valuation[]> }) {
@@ -40,6 +40,7 @@ function Details({ rows }: { rows: Valuation[] }) {
   const latest = rows.at(-1)!
   const shown = (selected === null ? undefined : rows[selected]) ?? latest
   const range = summarize(rows.map((row) => row.per))
+  const period = periodLabel(rows[0]!.date, latest.date, HISTORY_MONTHS.valuations)
 
   return (
     <SectionFrame
@@ -70,7 +71,7 @@ function Details({ rows }: { rows: Valuation[] }) {
             <>
               <MiniChart
                 kind="line"
-                label={`近 ${YEARS} 年本益比走勢，最低 ${formatPrice(range.min)}，最高 ${formatPrice(range.max)}`}
+                label={`${period}的本益比走勢，最低 ${formatPrice(range.min)}，最高 ${formatPrice(range.max)}`}
                 points={rows.map((row, index) => ({
                   key: row.date,
                   value: row.per,
@@ -82,14 +83,14 @@ function Details({ rows }: { rows: Valuation[] }) {
               />
               <Stats
                 items={[
-                  { label: `近 ${YEARS} 年最低`, value: formatPrice(range.min) },
-                  { label: `近 ${YEARS} 年中位數`, value: formatPrice(range.median) },
-                  { label: `近 ${YEARS} 年最高`, value: formatPrice(range.max) },
+                  { label: `${period}最低`, value: formatPrice(range.min) },
+                  { label: `${period}中位數`, value: formatPrice(range.median) },
+                  { label: `${period}最高`, value: formatPrice(range.max) },
                 ]}
               />
             </>
           ) : (
-            <p className="message">近 {YEARS} 年都沒有本益比。</p>
+            <p className="message">{period}都沒有本益比。</p>
           )}
         </>
       }

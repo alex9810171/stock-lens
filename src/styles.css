@@ -485,6 +485,25 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+.notice {
+  flex: none;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  font-size: 0.8125rem;
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+
+.notice button {
+  margin-left: 8px;
+  padding: 0;
+  font-size: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+}
+
 .message {
   margin: auto;
   padding: 48px 16px;

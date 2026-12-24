@@ -1,4 +1,4 @@
-// FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，換資料來源時不影響其他檔案。
+// FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 會使用。
 import {
   quarterIndex,
   type MonthlyRevenue,
@@ -6,7 +6,7 @@ import {
   type Valuation,
 } from './fundamentals.ts'
 import type { InstitutionalDay } from './institutional.ts'
-import type { DailyPrice } from './prices.ts'
+import type { PriceRecord } from './prices.ts'
 
 const API = 'https://api.finmindtrade.com/api/v4/data'
 
@@ -58,40 +58,19 @@ interface PriceRow {
   spread: number
 }
 
-export function parseDailyPrices(rows: PriceRow[]): DailyPrice[] {
-  const prices: DailyPrice[] = []
-  let followsGap = true
-  for (const row of rows) {
-    // 沒有成交價的日子，四個價格都是 0，畫出來會變成跌到 0 元
-    if (!(row.open > 0 && row.max > 0 && row.min > 0 && row.close > 0)) {
-      followsGap = true
-      continue
-    }
-    const previousClose = prices.at(-1)?.close
-    // 除權息日，以及前一天沒有成交價時，spread 都固定是 0。收盤價有變動就不能當成平盤
-    const missingReference = row.spread === 0 && row.close !== previousClose
-    // 參考價和前一日收盤價不同，就是除權息或分割。前一天沒有成交價時無法判斷
-    const adjusted =
-      !followsGap &&
-      previousClose !== undefined &&
-      Math.abs(row.close - row.spread - previousClose) > 0.011
-    prices.push({
-      date: row.date,
-      open: row.open,
-      high: row.max,
-      low: row.min,
-      close: row.close,
-      volume: row.Trading_Volume,
-      change: missingReference ? null : row.spread,
-      adjusted,
-    })
-    followsGap = false
-  }
-  return prices
-}
+export const parsePrices = (rows: PriceRow[]): PriceRecord[] =>
+  rows.map((row) => ({
+    date: row.date,
+    open: row.open,
+    high: row.max,
+    low: row.min,
+    close: row.close,
+    volume: row.Trading_Volume,
+    change: row.spread,
+  }))
 
-export const fetchDailyPrices = async (code: string, startDate: string) =>
-  parseDailyPrices(await fetchRows<PriceRow>('TaiwanStockPrice', code, startDate))
+export const fetchPrices = async (code: string, startDate: string) =>
+  parsePrices(await fetchRows<PriceRow>('TaiwanStockPrice', code, startDate))
 
 /** TaiwanStockPER 的一筆資料 */
 interface ValuationRow {

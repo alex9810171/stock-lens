@@ -12,6 +12,10 @@ coverage/
 *.tsbuildinfo
 npm-debug.log*
 
+# Accumulated market data: a checkout of the data branch, and the files built from it
+/data/
+/public/data/twse/
+
 # Python
 __pycache__/
 *.py[cod]

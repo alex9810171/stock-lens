@@ -1,4 +1,4 @@
-import { monthsBefore } from './dates.ts'
+import { monthsBefore, periodLabel } from './dates.ts'
 import {
   formatChange,
   formatGrowth,
@@ -26,6 +26,7 @@ import {
   yearRange,
   type DailyPrice,
 } from './prices.ts'
+import { EPS_METHOD, SOURCE_NAME } from './source.ts'
 import type { Stock } from './stocks.ts'
 
 /** null 代表載入失敗，空陣列代表這檔股票沒有這項資料 */
@@ -34,7 +35,8 @@ export interface PromptData {
   valuations: Valuation[] | null
   revenue: MonthlyRevenue[] | null
   eps: QuarterlyEps[] | null
-  institutional: InstitutionalDay[] | null
+  /** 公開的網站沒有這一項，這時是 undefined */
+  institutional?: InstitutionalDay[] | null
 }
 
 /** 各項資料的名稱，也用在提示缺少哪一項 */
@@ -81,12 +83,14 @@ export function buildPrompt(
 - 結尾註明各項資料的日期，並寫明「內容不構成投資建議」。
 
 數據整理日期：${today}
-資料來源：FinMind，以臺灣證券交易所公告為準`,
+資料來源：${SOURCE_NAME}，以臺灣證券交易所公告為準`,
     section('股價', data.prices, pricePart),
     section('本益比', data.valuations, valuationPart),
     section('月營收', data.revenue, revenuePart),
     section('EPS（每股盈餘）', data.eps, epsPart),
-    section('三大法人買賣超', data.institutional, (days) => institutionalPart(days, today)),
+    ...(data.institutional === undefined
+      ? []
+      : [section('三大法人買賣超', data.institutional, (days) => institutionalPart(days, today))]),
   ].join('\n\n')
   // 畫面上用的是排版用的減號「−」，換成一般的負號，貼到其他工具比較不會誤判
   return `${text.replaceAll('−', '-')}\n`
@@ -94,7 +98,7 @@ export function buildPrompt(
 
 function section<T>(title: string, rows: T[] | null, describe: (rows: T[]) => string): string {
   if (rows === null) return `## ${title}\n\n這項資料載入失敗，請說明缺少這項資料，不要推測。`
-  if (rows.length === 0) return `## ${title}\n\n這檔股票在查詢期間沒有這項資料，例如 ETF 沒有本益比、月營收和 EPS。`
+  if (rows.length === 0) return `## ${title}\n\n這檔股票目前沒有這項資料。可能是 ETF 沒有本益比、月營收和 EPS，或是資料累積的時間還不夠。`
   return `## ${title}\n\n${describe(rows)}`
 }
 
@@ -115,6 +119,7 @@ function pricePart(prices: DailyPrice[]): string {
   })
 
   const yearStart = monthsBefore(latest.date, 12)
+  const year = periodLabel(prices[0]!.date, latest.date, 12)
   const { highest, lowest } = yearRange(prices)
   const adjustments = adjustmentDates(prices, yearStart)
   const recent = prices.slice(-PRICE_DAYS)
@@ -125,9 +130,9 @@ function pricePart(prices: DailyPrice[]): string {
 - 收盤價：${formatPrice(latest.close)} 元，${formatChange(latest.change, changePercent(latest))}
 ${averages.join('\n')}
 - 漲跌幅：${performance.join('、')}
-- 近 1 年最高 ${formatPrice(highest.high)} 元（${highest.date}），最低 ${formatPrice(lowest.low)} 元（${lowest.date}）
+- ${year}最高 ${formatPrice(highest.high)} 元（${highest.date}），最低 ${formatPrice(lowest.low)} 元（${lowest.date}）
 - 成交量：${formatLots(latest.volume)}，最近 ${recent.length} 個交易日平均 ${formatLots(averageVolume)}
-- 近 1 年除權息或調整參考價的日期：${adjustments.join('、') || '無'}${
+- ${year}除權息或調整參考價的日期：${adjustments.join('、') || '無'}${
     adjustments.length > 0
       ? '。跨越這些日期的漲跌幅、均線和高低點，都包含股價調整的影響，不完全是市場漲跌'
       : ''
@@ -168,7 +173,7 @@ function valuationPart(rows: Valuation[]): string {
 
 function revenuePart(rows: MonthlyRevenue[]): string {
   const months = withRevenueGrowth(rows).slice(-REVENUE_MONTHS)
-  return `最新月份：${months.at(-1)!.month}。單位為新台幣，去年同月不是正數時不計算年增率。
+  return `最新月份：${months.at(-1)!.month}。單位為新台幣。去年同月優先採用證交所公告，公司重編過時會和當時公布的不同。去年同月不是正數時不計算年增率。
 
 ${table(
   ['月份', '營收', '去年同月', '年增率'],
@@ -183,7 +188,7 @@ ${table(
 
 function epsPart(rows: QuarterlyEps[]): string {
   const quarters = withEpsGrowth(rows).slice(-EPS_QUARTERS)
-  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為元，第四季由全年推算，去年同季不是正數時不計算年增率。
+  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為元，${EPS_METHOD}，去年同季不是正數時不計算年增率。
 
 ${table(
   ['季度', '單季 EPS', '年增率', '近四季合計'],

@@ -21,7 +21,7 @@ interface Props {
 
 /** 左側功能選單、中間視窗、右側 AI 欄 */
 export function StockPage({ stock, view, months, onMonthsChange }: Props) {
-  const sources = useStock(stock.code)
+  const sources = useStock(stock.code, view)
   // 只影響放不下三欄的寬度，寬螢幕的 AI 欄會一直顯示
   const [asking, setAsking] = useState(false)
   const askButton = useRef<HTMLButtonElement>(null)

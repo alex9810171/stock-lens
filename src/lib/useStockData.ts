@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { monthsBefore, todayInTaipei } from './dates.ts'
+import type { Loader } from './market.ts'
 
 export type StockData<T> =
   | { status: 'loading' }
+  /** 還沒查詢。點進該功能時才會載入。 */
+  | { status: 'idle' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; data: T }
+  | { status: 'ready'; data: T; notice?: string }
 
 export interface StockSource<T> {
   state: StockData<T>
@@ -13,23 +16,26 @@ export interface StockSource<T> {
 
 /**
  * 載入一檔股票最近幾個月的資料，並處理載入中、錯誤和重試。
- * fetcher 要定義在元件外面，否則每次重新繪製都會再查詢一次。
+ * loader 要定義在元件外面，否則每次重新繪製都會再查詢一次。
  */
 export function useStockData<T>(
-  fetcher: (code: string, startDate: string) => Promise<T>,
+  loader: Loader<T>,
   code: string,
   months: number,
-): StockSource<T> {
-  const [state, setState] = useState<StockData<T>>({ status: 'loading' })
+  withHistory: boolean,
+): StockSource<T[]> {
+  const [state, setState] = useState<StockData<T[]>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // 切換股票後才回來的舊結果要忽略
     let current = true
     setState({ status: 'loading' })
-    fetcher(code, monthsBefore(todayInTaipei(), months))
-      .then((data) => {
-        if (current) setState({ status: 'ready', data })
+    loader(code, monthsBefore(todayInTaipei(), months), withHistory)
+      .then((loaded) => {
+        if (!current) return
+        if (loaded) setState({ status: 'ready', data: loaded.rows, notice: loaded.notice })
+        else setState({ status: 'idle' })
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : '資料載入失敗。'
@@ -38,7 +44,7 @@ export function useStockData<T>(
     return () => {
       current = false
     }
-  }, [fetcher, code, months, attempt])
+  }, [loader, code, months, withHistory, attempt])
 
   return { state, retry: () => setAttempt((count) => count + 1) }
 }

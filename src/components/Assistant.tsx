@@ -65,7 +65,9 @@ export function Assistant({ stock, view, open, onClose }: Props) {
     if (withData) {
       const today = todayInTaipei()
       const data = await loadPromptData(stock.code, today)
-      const names = Object.keys(DATA_NAMES) as (keyof PromptData)[]
+      const names = (Object.keys(DATA_NAMES) as (keyof PromptData)[]).filter(
+        (name) => data[name] !== undefined,
+      )
       const failed = names.filter((name) => data[name] === null)
       missing = failed.map((name) => DATA_NAMES[name])
       text = failed.length === names.length ? '' : buildPrompt(stock, data, today, question.trim())

@@ -1,0 +1,55 @@
+name: Update market data
+
+# 每個交易日下載證交所開放資料，累積到 data 分支。
+# 休市日，或資料還沒更新時，檔案不會變動，也就不會產生 commit。
+on:
+  schedule:
+    # 避開整點，GitHub 在整點最忙，排程可能延後或略過
+    - cron: '23 21 * * 1-5'
+      timezone: 'Asia/Taipei'
+    # 隔天早上再執行一次，補上前一晚沒有成功或還沒更新的資料
+    - cron: '47 6 * * 2-6'
+      timezone: 'Asia/Taipei'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: data
+          path: data
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # 不使用任何套件，所以不需要 npm install
+      - name: Download
+        run: node scripts/update-data.ts
+
+      # 其中一種資料失敗時，仍然保存其他成功的資料
+      - name: Save to the data branch
+        if: ${{ !cancelled() }}
+        working-directory: data
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "資料沒有變動"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet --message "Update market data"
+          git push

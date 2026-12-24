@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { monthsBefore } from '../lib/dates.ts'
+import { monthsBefore, periodLabel } from '../lib/dates.ts'
 import {
   directionOf,
   formatChange,
@@ -66,6 +66,7 @@ function Details({ stock, sources, months, onMonthsChange, prices }: Props & { p
   const index = hovered !== null && prices[hovered] ? hovered : prices.length - 1
   const shown = prices[index]!
   const { highest, lowest } = yearRange(prices)
+  const year = periodLabel(prices[0]!.date, latest.date, 12)
 
   const rangeStart = monthsBefore(latest.date, months)
   const firstVisible = prices.findIndex((price) => price.date >= rangeStart)
@@ -107,8 +108,8 @@ function Details({ stock, sources, months, onMonthsChange, prices }: Props & { p
           />
           <Stats
             items={[
-              { label: '近 1 年最高', value: formatPrice(highest.high) },
-              { label: '近 1 年最低', value: formatPrice(lowest.low) },
+              { label: `${year}最高`, value: formatPrice(highest.high) },
+              { label: `${year}最低`, value: formatPrice(lowest.low) },
               {
                 label: '本益比',
                 value: describe(sources.valuations, (_, { per }) => formatPrice(per)),

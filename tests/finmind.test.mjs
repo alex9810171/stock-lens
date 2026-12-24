@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import {
-  fetchDailyPrices,
-  parseDailyPrices,
+  fetchPrices,
   parseInstitutional,
   parseMonthlyRevenue,
+  parsePrices,
   parseQuarterlyEps,
   parseValuations,
 } from '../src/lib/finmind.ts'
+import { toDailyPrices } from '../src/lib/prices.ts'
+
+const parseDailyPrices = (rows) => toDailyPrices(parsePrices(rows))
 
 const row = (date, close, spread, overrides = {}) => ({
   date,
@@ -68,7 +71,7 @@ const realFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = realFetch
 })
-const load = (code) => fetchDailyPrices(code, '2026-01-01')
+const load = (code) => fetchPrices(code, '2026-01-01')
 
 test('查詢失敗時顯示中文原因', async () => {
   globalThis.fetch = async () => new Response('{}', { status: 500 })

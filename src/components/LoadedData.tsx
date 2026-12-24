@@ -12,7 +12,7 @@ interface Props<T> {
 
 /** 顯示載入中、錯誤和沒有資料的訊息，有資料時才顯示內容 */
 export function LoadedData<T>({ source: { state, retry }, name, emptyText, children }: Props<T>) {
-  if (state.status === 'loading') {
+  if (state.status === 'loading' || state.status === 'idle') {
     return (
       <p className="message" role="status">
         正在載入{name}…
@@ -30,5 +30,17 @@ export function LoadedData<T>({ source: { state, retry }, name, emptyText, child
     )
   }
   if (state.data.length === 0) return <p className="message">{emptyText}</p>
-  return children(state.data)
+  return (
+    <>
+      {state.notice && (
+        <p className="notice" role="status">
+          {state.notice}
+          <button type="button" onClick={retry}>
+            重新載入
+          </button>
+        </p>
+      )}
+      {children(state.data)}
+    </>
+  )
 }

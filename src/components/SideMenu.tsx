@@ -13,17 +13,28 @@ interface Props {
 
 /** 功能選單。每一項都附上最新數字，不用點進去也能看到重點。 */
 export function SideMenu({ code, view, sources }: Props) {
+  const idle = '點開查看'
   const values: Record<ViewId, string> = {
     overview: describe(sources.prices, (_, latest) => formatGrowth(changePercent(latest))),
-    valuation: describe(sources.valuations, (_, { per }) =>
-      per === null ? '沒有本益比' : `${formatPrice(per)} 倍`,
+    valuation: describe(
+      sources.valuations,
+      (_, { per }) => (per === null ? '沒有本益比' : `${formatPrice(per)} 倍`),
+      idle,
     ),
-    revenue: describe(sources.revenue, (rows) => {
-      const { growth } = withRevenueGrowth(rows).at(-1)!
-      return growth === null ? '—' : `年增 ${formatGrowth(growth)}`
-    }),
+    revenue: describe(
+      sources.revenue,
+      (rows) => {
+        const { growth } = withRevenueGrowth(rows).at(-1)!
+        return growth === null ? '—' : `年增 ${formatGrowth(growth)}`
+      },
+      idle,
+    ),
     eps: describe(sources.eps, (_, { eps }) => `${formatPrice(eps)} 元`),
-    institutional: describe(sources.institutional, (_, { total }) => `${formatNetLots(total)} 張`),
+    institutional: describe(
+      sources.institutional,
+      (_, { total }) => `${formatNetLots(total)} 張`,
+      idle,
+    ),
   }
   // 只有代表漲跌或買賣方向的數字才上色，方向直接看數字的正負號
   const signed: ViewId[] = ['overview', 'revenue', 'institutional']

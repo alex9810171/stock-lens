@@ -8,11 +8,14 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts",
     "test": "node --test \"tests/*.test.mjs\"",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && npm run build-data && vite build",
     "preview": "vite preview",
-    "update-stocks": "node scripts/update-stocks.mjs"
+    "update-stocks": "node scripts/update-stocks.ts",
+    "update-data": "node scripts/update-data.ts",
+    "build-data": "node scripts/build-stock-files.ts",
+    "sync-data": "node scripts/sync-data.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",
@@ -20,6 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

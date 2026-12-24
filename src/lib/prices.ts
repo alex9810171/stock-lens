@@ -14,6 +14,42 @@ export interface DailyPrice {
   adjusted: boolean
 }
 
+/** 來源的一筆原始資料。沒有成交價的日子，開高低收都是 0。 */
+export interface PriceRecord {
+  date: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  /** 來源提供的漲跌。除權息日，以及前一天沒有成交價時固定是 0。 */
+  change: number
+}
+
+/** 略過沒有成交價的日子，並判斷漲跌是否可用。FinMind 和證交所的表示方式相同，所以共用。 */
+export function toDailyPrices(records: PriceRecord[]): DailyPrice[] {
+  const prices: DailyPrice[] = []
+  let followsGap = true
+  for (const record of records) {
+    // 沒有成交價的日子，畫出來會變成跌到 0 元
+    if (!(record.open > 0 && record.high > 0 && record.low > 0 && record.close > 0)) {
+      followsGap = true
+      continue
+    }
+    const previousClose = prices.at(-1)?.close
+    // 來源沒有參考價時漲跌是 0。收盤價有變動就不能當成平盤
+    const missingReference = record.change === 0 && record.close !== previousClose
+    // 參考價和前一日收盤價不同，就是除權息或分割。前一天沒有成交價時無法判斷
+    const adjusted =
+      !followsGap &&
+      previousClose !== undefined &&
+      Math.abs(record.close - record.change - previousClose) > 0.011
+    prices.push({ ...record, change: missingReference ? null : record.change, adjusted })
+    followsGap = false
+  }
+  return prices
+}
+
 export function changePercent({ close, change }: Pick<DailyPrice, 'close' | 'change'>) {
   if (change === null) return null
   const reference = close - change

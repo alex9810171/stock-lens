@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseStockList, rocToIso } from '../scripts/parse-twse.mjs'
+import { parseStockList, toIsoDate } from '../scripts/parse-twse.ts'
 import { searchStocks } from '../src/lib/stocks.ts'
 
 const stocks = [
@@ -25,10 +25,11 @@ test('臺和台視為相同，空白不搜尋', () => {
   assert.deepEqual(codes('台', 1), ['1101'])
 })
 
-test('民國年轉西元', () => {
-  assert.equal(rocToIso('1151223'), '2026-12-23')
-  assert.equal(rocToIso('990104'), '2010-01-04')
-  assert.throws(() => rocToIso('2026-12-23'))
+test('民國年和西元年都轉成相同格式', () => {
+  assert.equal(toIsoDate('1151223'), '2026-12-23')
+  assert.equal(toIsoDate('990104'), '2010-01-04')
+  assert.equal(toIsoDate('20261224'), '2026-12-24')
+  assert.throws(() => toIsoDate('2026-12-23'))
 })
 
 test('證交所清單依代號排序，空資料視為錯誤', () => {

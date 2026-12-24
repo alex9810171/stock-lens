@@ -9,9 +9,9 @@
 更新日期：2026-12-25
 
 - 已完成：專案骨架、股票搜尋、日 K 線、5／20／60 日均線、成交量、本益比、月營收、EPS、三大法人買賣超、右側「問 AI」欄。第一版規劃的功能都已完成。
+- 已完成：每天下載並累積證交所開放資料，網站也能讀取。累積從 2026-12-23 的資料開始。
+- 已完成：累積的資料已推送到 `data` 分支，GitHub Actions 每個交易日自動更新。執行結果看 GitHub 的 Actions 頁面。
 - 尚未開始：部署。
-- 下一步：解決「資料授權」的待解決事項，決定上線後的資料來源，才能部署。
-- 目前所有股票資料都由瀏覽器直接向 FinMind 查詢，只能在本機使用。上線前要先解決「資料授權」列出的問題。
 
 ## 已決定
 
@@ -21,6 +21,9 @@
 - 技術：React + TypeScript + Vite，K 線圖使用 Lightweight Charts。
 - 版面參考 Google 財經和 Yahoo 股市：左側功能選單、中間視窗、右側「問 AI」欄。用按鈕切換內容，電腦上不需要上下捲動。
 - AI 分析不使用付費 API。「問 AI」欄只整理問題和數據並複製，由使用者自己的 AI 工具回答，不在網頁裡顯示回答。
+- 累積的資料放在同一個 repo 的 `data` 分支，`main` 只放程式。
+- 三大法人買賣超沒有開放資料，公開的網站不顯示這一項，本機繼續用 FinMind。
+- 本機點開某個功能，才向 FinMind 查詢該功能的歷史資料。
 - Node.js 使用免安裝版，不改系統 PATH，不裝全域套件。
 - 盡量不使用會在使用者資料夾留下檔案的套件，真的需要時先詢問。
 
@@ -37,26 +40,44 @@
 
 ## 資料來源
 
-2026-12-23 實測可用。
+| 來源 | 用途 |
+|---|---|
+| 證交所開放資料 | 每天累積，本機和公開的網站都使用 |
+| FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料和三大法人，只在本機使用 |
 
-| 來源 | 內容 | 瀏覽器可直接呼叫 |
-|---|---|---|
-| `https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL` | 全部上市股票最新一日成交 | 否（沒有 CORS） |
-| `https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL` | 上市股票本益比、殖利率、股價淨值比 | 否 |
-| `https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes` | 上櫃股票最新一日成交 | 否 |
-| `https://api.finmindtrade.com/api/v4/data` | 歷史股價與基本面 | 是 |
+### 證交所開放資料
 
-- 證交所與櫃買中心的日期是民國年格式，例如 `1151222` 是 2026-12-22。數字欄位是字串。
-- 證交所 OpenAPI 可能比櫃買中心晚一天更新，要以資料裡的日期為準。
-- FinMind 查詢範例：`?dataset=TaiwanStockPrice&data_id=2330&start_date=2021-12-23`
-- FinMind 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。開一檔股票會查詢 5 次，所以沒有 token 時每小時約可看 60 檔，重新整理頁面也會重新計算。
-- 查詢次數用完時，FinMind 回應 402 但沒有 CORS 標頭，瀏覽器會當成連線失敗，程式無法區分這兩種情況。大量測試前要先估算次數。
+2026-12-25 實測可用。CSV 是政府資料開放平臺登記的下載網址，寫在 `scripts/update-data.ts`。
+
+| 資料 | 開放平臺編號 | OpenAPI 的同一份資料 | 內容 |
+|---|---|---|---|
+| 每日股價 | [11549](https://data.gov.tw/dataset/11549) | `exchangeReport/STOCK_DAY_ALL` | 最新一日，包含 ETF |
+| 本益比、股價淨值比、殖利率 | [11764](https://data.gov.tw/dataset/11764) | `exchangeReport/BWIBBU_ALL` | 最新一日 |
+| 月營收 | [18420](https://data.gov.tw/dataset/18420) | `opendata/t187ap05_L` | 最新一個月，附上月和去年同月，單位是千元 |
+| EPS | [20756](https://data.gov.tw/dataset/20756) | `opendata/t187ap14_L` | 最新一季，從年初累計到該季 |
+| 三大法人買賣超 | 沒有 | 沒有 | — |
+
+- 這些資料都沒有 CORS，瀏覽器不能直接呼叫，也都只有最新一期，歷史只能從開始累積那天算起。
+- 每日股價和本益比的 CSV 比 OpenAPI 早一天更新：2026-12-25 凌晨，CSV 是 12-24，OpenAPI 還是 12-23。腳本以 CSV 為主，OpenAPI 用來補前一天漏掉的資料。
+- 日期有民國年（`1151224`）和西元年（`20261224`）兩種寫法。數字欄位是字串，沒有數值時留空或是 `--`。
+- 一律以資料裡的日期為準，不用執行日期。
+- 漲跌欄位在除權息日，以及前一天沒有成交價時是 0，和 FinMind 相同。
+- EPS 是累計數，單季要和前一季相減。目前只有 2026 年第三季，最早要等第四季財報公布後，才算得出第一個單季數值。
+- `https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule` 只有下一年度的開休市日期，日期是民國年。2026-12-25 查到的是 2027 年，沒有 2026 年。目前用不到。
+- 上櫃股票的來源是 `https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes`，尚未使用。
+
+### FinMind
+
+- 查詢範例：`?dataset=TaiwanStockPrice&data_id=2330&start_date=2021-12-23`
+- 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。開一檔股票會查詢 2 次（股價和 EPS），沒有 token 時每小時約可看 150 檔。本益比、月營收、三大法人點開時各多查 1 次，「問 AI」附上數據時會查詢還沒載入的項目。重新整理頁面也會重新計算。
+- 查詢次數用完時，FinMind 回應 402 但沒有 CORS 標頭，瀏覽器會當成連線失敗，程式無法區分這兩種情況。這時畫面改為顯示累積的資料，並說明原因。大量測試前要先估算次數。
 - FinMind 不需 token 就能用的資料集：`TaiwanStockPrice`、`TaiwanStockPER`、`TaiwanStockMonthRevenue`、`TaiwanStockFinancialStatements`、`TaiwanStockInstitutionalInvestorsBuySell`、`TaiwanStockDividend`。
 - `TaiwanStockPriceAdj`（還原股價）要付費，所以 K 線是未還原的價格，除權息日會出現跳空。
 - `TaiwanStockPrice` 在沒有成交價的日子，開高低收都是 0，程式會略過這些日子。
 - `TaiwanStockPrice` 的 `spread` 是和參考價相比的漲跌，但除權息日固定是 0。這時程式不計漲跌，避免誤當成平盤。前一天沒有成交價時，`spread` 也是 0，程式會和除權息日分開處理。
 - `TaiwanStockPER` 在虧損時本益比是 0，證交所則留空，程式視為沒有本益比。2026-12-25 抽查 12 檔，本益比、股價淨值比和殖利率都與證交所 `BWIBBU_ALL` 相符。
 - `TaiwanStockMonthRevenue` 的 `date` 是公布月份，所屬月份要看 `revenue_year` 和 `revenue_month`。金融業的月營收可能是負數。
+- 去年同月營收以證交所公告為準。公司重編過時，FinMind 仍是當時公布的數字：2026 年 11 月的資料中，富邦金、國泰金、中信金都不同，國泰金的年增率會從 −73.85% 變成約 −52%。
 - `TaiwanStockFinancialStatements` 的 EPS 是單季數值，第四季由全年推算。有些公司上市前只公布半年報（例如邁科 6831），標示為第二季或第四季的數值其實是半年合計，程式會排除。
 - `TaiwanStockInstitutionalInvestorsBuySell` 的單位是股。冷門股只有部分日期有資料，所以期間合計用日曆天計算，不用資料筆數。
 - ETF 沒有本益比、月營收和 EPS。
@@ -64,11 +85,25 @@
 
 ## 資料授權
 
-- **可以公開展示**：證交所「個股日成交資訊」採[政府資料開放授權條款第 1 版](https://data.gov.tw/dataset/11549)，要標明來源。
-- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。開發時只在本機使用。
+- **可以公開展示**：每日股價、本益比、月營收、EPS 四種證交所開放資料，都採[政府資料開放授權條款第 1 版](https://data.gov.tw/license)。條款要求標明來源，沒有標明就視為沒有取得授權，所以網頁左下角和 `data` 分支的說明都不能移除。
+- **不能公開展示**：上市股票的三大法人買賣超。證交所 2026-02-03 [回覆](https://data.gov.tw/suggests/137032)，這是對外販售的資料，沒有授權開放。
+- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。只在本機使用，也不能用它的歷史資料補進 `data` 分支。
 - **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
-- **待解決**：開放資料只有最新一日，沒有歷史股價。上線前要向證交所確認歷史資料能否公開展示，或從現在開始每天累積。
+- **尚未確認**：開始累積之前的歷史資料能否公開展示，要問證交所。沒有取得授權前，公開的網站只有累積的部分。
 - 其他要公開的資料集，上線前要逐一確認授權。
+
+## 累積資料的方式
+
+1. `scripts/update-data.ts` 下載最新一期，存進 `data` 資料夾。每個交易日、每個月或每一季一個檔，舊檔案通常不再改寫，git 才不會快速變大。
+2. `scripts/build-stock-files.ts` 把 `data` 轉成 `public/data/twse/代號.json`，一檔股票一個檔，瀏覽器只載入正在看的那一檔。這些檔案不提交到 git。
+3. 網站由 `src/lib/market.ts` 決定使用哪個來源。
+
+- `data` 資料夾就是 `data` 分支（git worktree），不屬於 `main`。`start.cmd` 啟動時會自動更新，也可以執行 `npm run sync-data`。
+- `.github/workflows/update-data.yml` 在台灣時間週一到週五 21:23 執行，隔天 06:47 再補一次。平常不要在本機執行 `npm run update-data`，否則 `data` 資料夾會有未提交的變動，之後可能無法自動更新。
+- 重複執行不會產生重複資料。下載失敗、日期不合理，或有數值的股票比前一次少一成以上時，保留原本的資料。月營收和 EPS 是各公司陸續公布，所以逐檔合併，不刪除已經存好的公司。
+- CSV 可以更正已經存好的資料，OpenAPI 只補缺少的部分。
+- 每個交易日約增加 90 KB，一年約 22 MB。
+- `npm run build` 建置的是公開版，不會查詢 FinMind，也沒有三大法人。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
 
 ## 程式架構
 
@@ -80,17 +115,20 @@
 | `src/components` 共用元件 | `LoadedData` 載入與錯誤訊息、`MiniChart` 長條圖和折線圖、`DataTable` 表格、`Readout` 讀數列、`Stats` 重點數字、`ChoiceButtons` 按鈕、`Icon` 圖示 |
 | `src/lib/route.ts` | 功能清單和網址格式，例如 `#2330/revenue` |
 | `src/lib/useStock.ts` | 載入一檔股票的所有資料，選單、視窗和重點數字共用 |
+| `src/lib/market.ts` | 決定每種資料從哪裡來，並合併兩個來源。畫面和 `promptData.ts` 都從這裡載入 |
+| `src/lib/source.ts` | 是否使用 FinMind，以及因此不同的說明文字 |
 | `src/lib/finmind.ts` | FinMind 的查詢、快取、欄位名稱和資料特例，其他檔案不碰 FinMind 的格式 |
+| `src/lib/twse.ts`、`src/lib/stockFile.ts` | 載入累積的資料，以及檔案格式和轉換。`scripts` 也使用同一份格式定義 |
 | `src/lib/history.ts` | 每種資料的查詢範圍。畫面和 `promptData.ts` 要用相同範圍，才能共用查詢結果 |
 | `src/lib/questions.ts` | 「問 AI」的建議問題，依目前功能不同 |
 | `src/lib/aiPrompt.ts` | 產生要貼給 AI 的文字 |
 | `src/lib` 其他檔案 | 計算、搜尋和顯示格式 |
-| `scripts` | 在電腦上執行的資料更新，不會進到網頁 |
+| `scripts` | 在電腦或 GitHub Actions 上執行的資料更新，不會進到網頁。`parse-twse.ts` 是證交所的欄位和格式，`store.ts` 是存檔規則 |
 | `tests` | 測試 |
 
-- 新增功能時：在 `finmind.ts` 加查詢和格式轉換，在 `history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加選單項目，再做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
+- 新增功能時：在 `finmind.ts` 加查詢和格式轉換，有開放資料時也加進 `stockFile.ts`，再到 `market.ts`、`history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加選單項目，再做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
 - 版面有三種寬度：1180 px 以上是三欄；以下「問 AI」改成從右側滑出；760 px 以下選單變成上方分頁，整頁一起捲動。改版面後，1366×641 的筆電畫面也要確認不必捲動。
-- `scripts` 和 `tests` 是 `.mjs`，沒有型別檢查。開始產生更多資料檔時改成 TypeScript。
+- `scripts` 是 TypeScript，由 Node.js 直接執行，不必編譯，也不使用任何套件。`tests` 是 `.mjs`，沒有型別檢查。
 - `finmind.ts` 超過約 300 行時，依資料種類拆開。加入選股篩選或策略回測時，再依功能分資料夾並加入路由套件。
 
 ## 圖表
@@ -135,7 +173,10 @@ $env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
 |---|---|
 | `npm test` | 執行測試 |
 | `npm run typecheck` | 檢查型別 |
-| `npm run build` | 檢查型別並建置到 `dist` |
+| `npm run build` | 檢查型別、轉換累積的資料，並建置公開版到 `dist` |
+| `npm run sync-data` | 從 `data` 分支取得最新資料，並轉成網站的格式 |
+| `npm run build-data` | 只把 `data` 資料夾轉成網站的格式 |
+| `npm run update-data` | 下載證交所最新資料到 `data` 資料夾，平常由 GitHub Actions 執行 |
 | `npm run update-stocks` | 更新搜尋用的股票清單 |
 
 ## 兩台電腦輪流開發

@@ -7,6 +7,7 @@ import {
   formatQuarter,
 } from '../lib/format.ts'
 import { withEpsGrowth, type QuarterlyEps } from '../lib/fundamentals.ts'
+import { EPS_METHOD } from '../lib/source.ts'
 import type { StockSource } from '../lib/useStockData.ts'
 import { DataTable } from './DataTable.tsx'
 import { LoadedData } from './LoadedData.tsx'
@@ -21,7 +22,7 @@ export function EpsSection({ source }: { source: StockSource<QuarterlyEps[]> }) 
     <LoadedData
       source={source}
       name="EPS"
-      emptyText="沒有單季 EPS 資料。ETF 等商品沒有這項資料。"
+      emptyText="沒有單季 EPS 資料。ETF 等商品沒有這項資料，或是資料累積的時間還不夠。"
     >
       {(rows) => <Details rows={rows} />}
     </LoadedData>
@@ -90,7 +91,7 @@ function Details({ rows }: { rows: QuarterlyEps[] }) {
           }))}
         />
       }
-      note="第四季沒有單季財報，數值由全年推算。去年同季不是正數時，不計算年增率。"
+      note={`${EPS_METHOD}。去年同季不是正數時，不計算年增率。`}
     />
   )
 }

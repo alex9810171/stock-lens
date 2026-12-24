@@ -15,6 +15,7 @@ set "npm_config_cache=%TOOLS%\npm-cache"
 set "npm_config_update_notifier=false"
 set "NODE_COMPILE_CACHE=%TOOLS%\node-compile-cache"
 if not exist node_modules call npm install
+node scripts\sync-data.ts
 if "%~1"=="" (
   node node_modules\vite\bin\vite.js --open
   if errorlevel 1 pause

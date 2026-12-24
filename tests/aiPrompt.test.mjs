@@ -71,7 +71,7 @@ test('AI 文字包含算好的數字、日期和限制', () => {
 test('區分載入失敗和沒有這項資料', () => {
   const text = buildPrompt(stock, { ...data, revenue: null, eps: [] }, '2026-12-25', '近況')
   assert.match(text, /## 月營收\n\n這項資料載入失敗/)
-  assert.match(text, /## EPS（每股盈餘）\n\n這檔股票在查詢期間沒有這項資料/)
+  assert.match(text, /## EPS（每股盈餘）\n\n這檔股票目前沒有這項資料/)
 })
 
 test('追問只包含問題，不重複附上數據', () => {

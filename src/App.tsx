@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react'
 import { StockPage } from './components/StockPage.tsx'
 import { StockSearch } from './components/StockSearch.tsx'
 import { parseRoute, routeTo } from './lib/route.ts'
+import { USES_FINMIND } from './lib/source.ts'
 import { loadStockList, type StockList } from './lib/stocks.ts'
+
+// 名稱和編號依照政府資料開放平臺。授權條款要求標明來源，不能移除
+const OPEN_DATA = [
+  { id: 11549, name: '個股日成交資訊' },
+  { id: 11764, name: '個股日本益比、殖利率及股價淨值比' },
+  { id: 18420, name: '上市公司每月營業收入彙總表' },
+  { id: 20756, name: '上市公司各產業EPS統計資訊' },
+]
 
 export function App() {
   // 代號和功能放在網址的 # 後面，重新整理或分享連結都會回到同一個畫面
@@ -74,12 +83,19 @@ export function App() {
         )}
         <footer className="about">
           <p>本網站只整理公開資料，不構成投資建議。資料以臺灣證券交易所公告為準。</p>
-          <p>股票數據：FinMind（開發階段僅供本機使用）</p>
-          <p>
-            股票清單：臺灣證券交易所「<a href="https://data.gov.tw/dataset/11549">個股日成交資訊</a>
-            」{list && `，${list.date}`}，依
-            <a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>使用
-          </p>
+          {USES_FINMIND && <p>歷史數據和三大法人：FinMind（僅供本機使用）</p>}
+          <details>
+            <summary>開放資料：臺灣證券交易所</summary>
+            {(list?.date ?? '2026').slice(0, 4)} 年
+            {OPEN_DATA.map(({ id, name }) => (
+              <span key={id}>
+                「<a href={`https://data.gov.tw/dataset/${id}`}>{name}</a>」
+              </span>
+            ))}
+            。此開放資料依
+            <a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>
+            進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+          </details>
           <p>
             TradingView Lightweight Charts™ Copyright © 2025 TradingView, Inc.{' '}
             <a href="https://www.tradingview.com/">https://www.tradingview.com/</a>

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { fetchDailyPrices, parseDailyPrices } from '../src/lib/finmind.ts'
+import {
+  fetchDailyPrices,
+  parseDailyPrices,
+  parseInstitutional,
+  parseMonthlyRevenue,
+  parseQuarterlyEps,
+  parseValuations,
+} from '../src/lib/finmind.ts'
 
 const row = (date, close, spread, overrides = {}) => ({
   date,
@@ -42,7 +49,7 @@ const realFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = realFetch
 })
-const load = (code) => fetchDailyPrices(code, '2026-01-01', new AbortController().signal)
+const load = (code) => fetchDailyPrices(code, '2026-01-01')
 
 test('查詢失敗時顯示中文原因', async () => {
   globalThis.fetch = async () => new Response('{}', { status: 402 })
@@ -57,16 +64,61 @@ test('查詢失敗時顯示中文原因', async () => {
   await assert.rejects(load('T1'), /無法連線到 FinMind/)
 })
 
-test('查過的股票不重複查詢，沒有資料的結果不保留', async () => {
+test('相同的查詢只送出一次，失敗後可以重試', async () => {
   let calls = 0
-  let data = []
+  let status = 500
   globalThis.fetch = async () => {
     calls += 1
-    return new Response(JSON.stringify({ data }))
+    return new Response(JSON.stringify({ data: [row('2026-12-24', 10, 0.5)] }), { status })
   }
-  assert.deepEqual(await load('T2'), [])
-  data = [row('2026-12-24', 10, 0.5)]
-  assert.equal((await load('T2')).length, 1)
-  assert.equal((await load('T2')).length, 1)
+  await assert.rejects(load('T2'))
+  status = 200
+  const [first, second] = await Promise.all([load('T2'), load('T2')])
+  assert.equal(first.length, 1)
+  assert.equal(second.length, 1)
+  await load('T2')
   assert.equal(calls, 2)
+})
+
+test('虧損時沒有本益比', () => {
+  const rows = [
+    { date: '2026-12-23', PER: 0, PBR: 0.64, dividend_yield: 0 },
+    { date: '2026-12-24', PER: 21.58, PBR: 7.86, dividend_yield: 1.04 },
+  ]
+  assert.deepEqual(parseValuations(rows), [
+    { date: '2026-12-23', per: null, pbr: 0.64, dividendYield: 0 },
+    { date: '2026-12-24', per: 21.58, pbr: 7.86, dividendYield: 1.04 },
+  ])
+})
+
+test('月營收使用所屬月份，不是公布月份', () => {
+  const rows = [{ date: '2026-02-01', revenue: 100, revenue_year: 2026, revenue_month: 1 }]
+  assert.deepEqual(parseMonthlyRevenue(rows), [{ month: '2026-01', revenue: 100 }])
+})
+
+const eps = (...dates) => dates.map((date) => ({ date, type: 'EPS', value: 1 }))
+const epsDates = (rows) => parseQuarterlyEps(rows).map(({ date }) => date)
+
+test('單季 EPS 排除半年報，只留最近一段連續的季度', () => {
+  assert.deepEqual(
+    epsDates(eps('2023-12-31', '2024-06-30', '2024-12-31', '2025-03-31', '2025-06-30')),
+    ['2025-03-31', '2025-06-30'],
+  )
+  assert.deepEqual(epsDates(eps('2025-09-30', '2025-12-31')), ['2025-09-30', '2025-12-31'])
+  assert.deepEqual(epsDates([]), [])
+  assert.deepEqual(epsDates([{ date: '2025-09-30', type: 'Revenue', value: 1 }]), [])
+})
+
+test('法人合併成外資、投信、自營商', () => {
+  const day = (name, buy, sell) => ({ date: '2026-12-24', name, buy, sell })
+  assert.deepEqual(
+    parseInstitutional([
+      day('Foreign_Investor', 10, 4),
+      day('Foreign_Dealer_Self', 1, 0),
+      day('Investment_Trust', 0, 5),
+      day('Dealer_self', 3, 1),
+      day('Dealer_Hedging', 0, 4),
+    ]),
+    [{ date: '2026-12-24', foreign: 7, trust: -5, dealer: -2, total: 0 }],
+  )
 })

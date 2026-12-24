@@ -11,7 +11,7 @@ export type StockData<T> =
  * fetcher 要定義在元件外面，否則每次重新繪製都會再查詢一次。
  */
 export function useStockData<T>(
-  fetcher: (code: string, startDate: string, signal: AbortSignal) => Promise<T>,
+  fetcher: (code: string, startDate: string) => Promise<T>,
   code: string,
   months: number,
 ): { state: StockData<T>; retry: () => void } {
@@ -19,18 +19,20 @@ export function useStockData<T>(
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    const controller = new AbortController()
+    // 切換股票後才回來的舊結果要忽略
+    let current = true
     setState({ status: 'loading' })
-    fetcher(code, monthsBefore(todayInTaipei(), months), controller.signal)
+    fetcher(code, monthsBefore(todayInTaipei(), months))
       .then((data) => {
-        if (!controller.signal.aborted) setState({ status: 'ready', data })
+        if (current) setState({ status: 'ready', data })
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return
         const message = error instanceof Error ? error.message : '資料載入失敗。'
-        setState({ status: 'error', message })
+        if (current) setState({ status: 'error', message })
       })
-    return () => controller.abort()
+    return () => {
+      current = false
+    }
   }, [fetcher, code, months, attempt])
 
   return { state, retry: () => setAttempt((count) => count + 1) }

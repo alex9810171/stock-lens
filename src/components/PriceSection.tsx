@@ -4,9 +4,11 @@ import { fetchDailyPrices } from '../lib/finmind.ts'
 import { directionOf, formatChange, formatLots, formatPrice } from '../lib/format.ts'
 import { changePercent, movingAverage, type DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
-import { useStockData } from '../lib/useStockData.ts'
+import { ChoiceButtons } from './ChoiceButtons.tsx'
+import { LoadedData } from './LoadedData.tsx'
 import { PriceChart } from './PriceChart.tsx'
 import { PriceTable } from './PriceTable.tsx'
+import { Readout } from './Readout.tsx'
 
 const AVERAGES = [
   { period: 5, color: '#d98e00' },
@@ -15,10 +17,10 @@ const AVERAGES = [
 ]
 
 const RANGES = [
-  { label: '3 個月', months: 3 },
-  { label: '6 個月', months: 6 },
-  { label: '1 年', months: 12 },
-  { label: '3 年', months: 36 },
+  { label: '3 個月', value: 3 },
+  { label: '6 個月', value: 6 },
+  { label: '1 年', value: 12 },
+  { label: '3 年', value: 36 },
 ]
 
 // 多抓 4 個月，讓 3 年範圍的起點也有 60 日均線
@@ -33,35 +35,20 @@ interface Props {
 }
 
 export function PriceSection(props: Props) {
-  const { state, retry } = useStockData(fetchDailyPrices, props.stock.code, HISTORY_MONTHS)
-
-  if (state.status === 'loading') {
-    return (
-      <p className="message" role="status">
-        正在載入股價…
-      </p>
-    )
-  }
-  if (state.status === 'error') {
-    return (
-      <div className="message" role="alert">
-        <p>{state.message}</p>
-        <button type="button" onClick={retry}>
-          重新載入
-        </button>
-      </div>
-    )
-  }
-  if (state.data.length === 0) return <p className="message">這檔股票沒有可用的股價資料。</p>
-  return <PriceDetails {...props} prices={state.data} />
+  return (
+    <LoadedData
+      fetcher={fetchDailyPrices}
+      code={props.stock.code}
+      months={HISTORY_MONTHS}
+      name="股價"
+      emptyText="這檔股票沒有可用的股價資料。"
+    >
+      {(prices) => <Details {...props} prices={prices} />}
+    </LoadedData>
+  )
 }
 
-function PriceDetails({
-  stock,
-  months,
-  onMonthsChange,
-  prices,
-}: Props & { prices: DailyPrice[] }) {
+function Details({ stock, months, onMonthsChange, prices }: Props & { prices: DailyPrice[] }) {
   const [hovered, setHovered] = useState<number | null>(null)
 
   const averages = useMemo(() => {
@@ -88,38 +75,29 @@ function PriceDetails({
 
       <section className="panel" aria-label="股價走勢">
         <div className="toolbar">
-          <div className="ranges" role="group" aria-label="顯示範圍">
-            {RANGES.map((range) => (
-              <button
-                key={range.months}
-                type="button"
-                aria-pressed={range.months === months}
-                onClick={() => onMonthsChange(range.months)}
-              >
-                {range.label}
-              </button>
-            ))}
-          </div>
+          <ChoiceButtons
+            label="顯示範圍"
+            options={RANGES}
+            value={months}
+            onChange={onMonthsChange}
+          />
           <span className="muted">空心紅 K 為收漲，實心綠 K 為收跌（與當日開盤相比）</span>
         </div>
-
-        <dl className="readout">
-          <Item label="日期" value={shown.date} />
-          <Item label="開" value={formatPrice(shown.open)} />
-          <Item label="高" value={formatPrice(shown.high)} />
-          <Item label="低" value={formatPrice(shown.low)} />
-          <Item label="收" value={formatPrice(shown.close)} />
-          <Item label="量" value={formatLots(shown.volume)} />
-          {averages.map(({ period, color, values }) => (
-            <Item
-              key={period}
-              label={`${period} 日均線`}
-              color={color}
-              value={formatPrice(values[index])}
-            />
-          ))}
-        </dl>
-
+        <Readout
+          items={[
+            { label: '日期', value: shown.date },
+            { label: '開', value: formatPrice(shown.open) },
+            { label: '高', value: formatPrice(shown.high) },
+            { label: '低', value: formatPrice(shown.low) },
+            { label: '收', value: formatPrice(shown.close) },
+            { label: '量', value: formatLots(shown.volume) },
+            ...averages.map(({ period, color, values }) => ({
+              label: `${period} 日均線`,
+              value: formatPrice(values[index]),
+              color,
+            })),
+          ]}
+        />
         <PriceChart
           label={`${stock.name}（${stock.code}）日 K 線、均線與成交量，最近 ${TABLE_DAYS} 日的數值列在下方表格`}
           prices={prices}
@@ -130,21 +108,8 @@ function PriceDetails({
         <p className="muted note">
           股價未還原，除權息或股票分割時會出現跳空，均線也會受影響。上圖為股價（元），下圖為成交量（張）。
         </p>
+        <PriceTable prices={prices} days={TABLE_DAYS} />
       </section>
-
-      <PriceTable prices={prices} days={TABLE_DAYS} />
     </>
-  )
-}
-
-function Item({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <div>
-      <dt>
-        {color && <span className="swatch" style={{ background: color }} />}
-        {label}
-      </dt>
-      <dd>{value}</dd>
-    </div>
   )
 }

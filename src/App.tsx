@@ -68,7 +68,7 @@ export function App() {
       <footer>
         <p>本網站只整理公開資料，不構成投資建議。資料以臺灣證券交易所公告為準。</p>
         <p>
-          股價：FinMind（開發階段僅供本機使用）。股票清單：臺灣證券交易所「
+          股價、本益比、月營收、EPS、三大法人：FinMind（開發階段僅供本機使用）。股票清單：臺灣證券交易所「
           <a href="https://data.gov.tw/dataset/11549">個股日成交資訊</a>」
           {list && `，${list.date}`}，依
           <a href="https://data.gov.tw/license">政府資料開放授權條款第 1 版</a>使用。

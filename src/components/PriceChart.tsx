@@ -6,6 +6,7 @@ import {
   type IChartApi,
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
+import { DOWN, UP } from '../lib/colors.ts'
 import { formatAxisLots } from '../lib/format.ts'
 import type { DailyPrice } from '../lib/prices.ts'
 
@@ -25,8 +26,6 @@ interface Props {
 }
 
 const SURFACE = '#ffffff'
-const UP = '#dc3c3d'
-const DOWN = '#008a17'
 
 export function PriceChart({ label, prices, averages, firstVisible, onHover }: Props) {
   const container = useRef<HTMLDivElement>(null)

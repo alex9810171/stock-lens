@@ -6,25 +6,25 @@
 
 ## 目前進度
 
-更新日期：2026-12-23
+更新日期：2026-12-25
 
-- 已完成：建立 repo、確認資料來源可用、確認部署與授權限制。
-- 尚未開始：網站程式碼。目前沒有 `package.json`，也還沒安裝任何套件。
-- 下一步：建立專案骨架，製作第一版的個股分析頁。
+- 已完成：專案骨架、股票搜尋、日 K 線、5／20／60 日均線、成交量、最近 20 日數值表。
+- 尚未開始：本益比、月營收、EPS、三大法人買賣超、「複製給 AI」按鈕、部署。
+- 下一步：加入本益比、月營收、EPS 和三大法人買賣超。
+- 目前股價由瀏覽器直接向 FinMind 查詢，只能在本機使用。上線前要先解決「資料授權」列出的問題。
 
 ## 已決定
 
 - 先做台股，第一版只做**上市**股票。上櫃股票的資料授權還沒查。
 - 第一版功能是**個股分析頁**：搜尋股票，顯示 K 線、均線、成交量、本益比、月營收、EPS、三大法人買賣超。
 - 網站公開放在 GitHub Pages。
+- 技術：React + TypeScript + Vite，K 線圖使用 Lightweight Charts。
 - AI 分析不使用付費 API。
 - Node.js 使用免安裝版，不改系統 PATH，不裝全域套件。
 - 盡量不使用會在使用者資料夾留下檔案的套件，真的需要時先詢問。
 
 ## 建議中，尚未確認
 
-- 技術：React + TypeScript + Vite，K 線圖使用 Lightweight Charts（Apache-2.0，使用前確認標示來源的要求）。
-- 附一個點兩下就能啟動本機網站的腳本，並把快取指定到 `tools`。
 - 選股篩選器和策略回測留到之後的版本。
 
 ## 部署限制
@@ -51,6 +51,9 @@
 - FinMind 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。
 - FinMind 不需 token 就能用的資料集：`TaiwanStockPrice`、`TaiwanStockPER`、`TaiwanStockMonthRevenue`、`TaiwanStockFinancialStatements`、`TaiwanStockInstitutionalInvestorsBuySell`、`TaiwanStockDividend`。
 - `TaiwanStockPriceAdj`（還原股價）要付費，所以 K 線是未還原的價格，除權息日會出現跳空。
+- `TaiwanStockPrice` 在沒有成交價的日子，開高低收都是 0，程式會略過這些日子。
+- `TaiwanStockPrice` 的 `spread` 是和參考價相比的漲跌，但除權息日固定是 0。這時程式不計漲跌，避免誤當成平盤。
+- 搜尋用的清單存在 `public/data/stocks.json`，來自證交所 `STOCK_DAY_ALL`，也包含 ETF。有新上市或改名時執行 `npm run update-stocks`。
 
 ## 資料授權
 
@@ -59,6 +62,26 @@
 - **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
 - **待解決**：開放資料只有最新一日，沒有歷史股價。上線前要向證交所確認歷史資料能否公開展示，或從現在開始每天累積。
 - 其他要公開的資料集，上線前要逐一確認授權。
+
+## 程式架構
+
+| 位置 | 內容 |
+|---|---|
+| `src/components` | 畫面。`StockView` 只排列各個區塊，每個區塊一個檔案，例如 `PriceSection` |
+| `src/lib/useStockData.ts` | 載入中、錯誤和重試，各區塊共用 |
+| `src/lib/finmind.ts` | FinMind 的查詢、快取、欄位名稱和資料特例，其他檔案不碰 FinMind 的格式 |
+| `src/lib` 其他檔案 | 計算、搜尋和顯示格式 |
+| `scripts` | 在電腦上執行的資料更新，不會進到網頁 |
+| `tests` | 測試 |
+
+- 新增資料時：在 `finmind.ts` 加查詢和格式轉換，在 `components` 加一個區塊，再放進 `StockView`。
+- `scripts` 和 `tests` 是 `.mjs`，沒有型別檢查。開始產生更多資料檔時改成 TypeScript。
+- `finmind.ts` 超過約 300 行時，依資料種類拆開。加入選股篩選或策略回測時，再依功能分資料夾並加入路由。
+
+## 圖表
+
+- Lightweight Charts 的授權要求標示 TradingView：圖上的標誌和頁尾的版權文字、連結都不能移除。
+- 依台股慣例紅漲綠跌。上漲用空心、下跌用實心，漲跌另加箭頭和正負號，不靠顏色也能分辨。
 
 ## AI 分析
 
@@ -78,7 +101,9 @@ Node.js 版本記在 `.nvmrc`。免安裝版的設定方式：
 
 1. 從 `https://nodejs.org/dist/v26.15.1/` 下載 `node-v26.15.1-win-x64.zip`，用同一頁的 `SHASUMS256.txt` 核對檢查碼。
 2. 解壓縮到和 `stock-lens` 同一層的 `tools` 資料夾，也就是 `..\tools\node-v26.15.1-win-x64\`。
-3. 每次開啟 PowerShell 時，在 `stock-lens` 資料夾執行：
+3. 點兩下 `start.cmd` 就會啟動本機網站並開啟瀏覽器。第一次執行會自動安裝套件，關閉視窗就會停止。
+
+要執行其他 npm 指令時，先在 `stock-lens` 資料夾的 PowerShell 執行：
 
 ```powershell
 $tools = (Resolve-Path ..\tools).Path
@@ -89,6 +114,13 @@ $env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
 ```
 
 這些設定只在該視窗有效，快取會留在 `tools`，不寫進使用者資料夾。PowerShell 若擋下 `npm`，改用 `npm.cmd`。
+
+| 指令 | 用途 |
+|---|---|
+| `npm test` | 執行測試 |
+| `npm run typecheck` | 檢查型別 |
+| `npm run build` | 檢查型別並建置到 `dist` |
+| `npm run update-stocks` | 更新搜尋用的股票清單 |
 
 ## 兩台電腦輪流開發
 

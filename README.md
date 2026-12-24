@@ -12,7 +12,9 @@
 
 ## 狀態
 
-規劃完成，尚未開始寫程式。
+開發中。已完成搜尋、K 線、均線和成交量，其餘功能尚未開始。
+
+依照 [AGENTS.md](AGENTS.md) 放好 Node.js 後，點兩下 `start.cmd` 就能在本機開啟網站。
 
 需要的 Node.js 版本記在 `.nvmrc`。開發環境設定、資料來源與授權限制請看 [AGENTS.md](AGENTS.md)。
 

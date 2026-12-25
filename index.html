@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="台股收盤行情、K 線、本益比、月營收和選股" />
+    <meta name="theme-color" content="#edf1f6" />
     <link rel="icon" href="data:," />
+    <script>
+      // 在畫面出現之前決定深色或淺色，避免先閃一下白色。規則和 src/lib/theme.ts 相同
+      try {
+        var saved = JSON.parse(localStorage.getItem('stock-lens:settings') || '{}').theme
+        var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      } catch {}
+    </script>
     <title>stock-lens</title>
   </head>
   <body>

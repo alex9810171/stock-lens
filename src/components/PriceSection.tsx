@@ -30,6 +30,7 @@ import {
   type Settings,
 } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
+import { useChartTheme } from '../lib/theme.ts'
 import type { Stock } from '../lib/stocks.ts'
 import { describe, type StockSources } from '../lib/useStock.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
@@ -132,6 +133,7 @@ function buildIndicators(ids: IndicatorId[], bars: ReturnType<typeof toBars>) {
 
 function Details({ stock, sources, prices: original }: Props & { prices: DailyPrice[] }) {
   const options = useStore(settings)
+  const theme = useChartTheme()
   const { months, barSize, adjusted } = options
   const [hovered, setHovered] = useState<number | null>(null)
   const unit = unitOf(stock.code)
@@ -260,7 +262,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
               lotSize={lotSize}
               firstVisible={firstVisible}
               onHover={setHovered}
-              theme={options.upDown}
+              theme={theme}
             />
           </Suspense>
           <PriceStats stock={stock} sources={sources} prices={original} />
@@ -354,11 +356,6 @@ function DisplayMenu({ options, hasAdjusted }: { options: Settings; hasAdjusted:
         checked={options.adjusted && hasAdjusted}
         disabled={!hasAdjusted}
         onChange={(adjusted) => updateSettings({ adjusted })}
-      />
-      <MenuCheck
-        label="改用綠漲紅跌"
-        checked={options.upDown === 'green-up'}
-        onChange={(checked) => updateSettings({ upDown: checked ? 'green-up' : 'red-up' })}
       />
     </Menu>
   )

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AppearanceMenu } from './components/AppearanceMenu.tsx'
 import { HomePage } from './components/HomePage.tsx'
 import { Icon } from './components/Icon.tsx'
 import { SidePanel } from './components/SidePanel.tsx'
@@ -12,6 +13,7 @@ import { isUsCode } from './lib/markets.ts'
 import { modeOf, parseRoute, routeTo } from './lib/route.ts'
 import { settings, updateSettings } from './lib/settings.ts'
 import { useStore } from './lib/storage.ts'
+import { useTheme } from './lib/theme.ts'
 
 const ScreenerPage = lazy(() =>
   import('./components/ScreenerPage.tsx').then((module) => ({ default: module.ScreenerPage })),
@@ -35,6 +37,7 @@ export function App() {
   // 代號和分頁放在網址的 # 後面，重新整理或分享連結都會回到同一個畫面
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const { assistant, upDown } = useStore(settings)
+  const theme = useTheme()
   const [sliding, setSliding] = useState(false)
   const wide = useWide()
   const problem = useDataProblem()
@@ -57,10 +60,15 @@ export function App() {
     document.title = stock ? `${stock.name} ${stock.code} | stock-lens` : 'stock-lens'
   }, [stock?.name, stock?.code])
 
-  // 漲跌顏色由 styles.css 依這個屬性切換。要在畫圖之前設定，所以用 useLayoutEffect
+  // 顏色由 styles.css 依這些屬性切換。要在畫圖之前設定，所以用 useLayoutEffect
   useLayoutEffect(() => {
-    document.documentElement.dataset.upDown = upDown
-  }, [upDown])
+    const root = document.documentElement
+    root.dataset.upDown = upDown
+    root.dataset.theme = theme
+    // 手機瀏覽器上方的顏色
+    const page = getComputedStyle(root).getPropertyValue('--page').trim()
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page)
+  }, [upDown, theme])
 
   function setAsking(open: boolean) {
     if (wide) updateSettings({ assistant: open })
@@ -108,18 +116,21 @@ export function App() {
             location.hash = routeTo(selected)
           }}
         />
-        {canAsk && (
-          <button
-            type="button"
-            className="button ask"
-            ref={askButton}
-            aria-expanded={asking}
-            onClick={() => setAsking(!asking)}
-          >
-            <Icon name="chat" />
-            <span>{wide && asking ? '收合問 AI' : '問 AI'}</span>
-          </button>
-        )}
+        <div className="topbar-actions">
+          <AppearanceMenu />
+          {canAsk && (
+            <button
+              type="button"
+              className="button ask"
+              ref={askButton}
+              aria-expanded={asking}
+              onClick={() => setAsking(!asking)}
+            >
+              <Icon name="chat" />
+              <span>{wide && asking ? '收合問 AI' : '問 AI'}</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {problem && (

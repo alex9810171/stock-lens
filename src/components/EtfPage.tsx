@@ -27,6 +27,7 @@ import type { PeriodId } from '../lib/performance.ts'
 import { routeTo } from '../lib/route.ts'
 import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
+import { useChartTheme } from '../lib/theme.ts'
 import { ETF_MONTHS, useEtfList } from '../lib/useEtfList.ts'
 import { useSeries } from '../lib/useSeries.ts'
 import { Assistant } from './Assistant.tsx'
@@ -229,7 +230,7 @@ function CompareChart({ series, start, withDividends }: ChartProps) {
 }
 
 function CandleCharts({ series, start, withDividends }: ChartProps) {
-  const { upDown } = useStore(settings)
+  const theme = useChartTheme()
   const [hovered, setHovered] = useState<number | null>(null)
   // 上下排列的圖表用同一個 group 同步游標和縮放
   const group = useMemo((): ChartGroup => new Map(), [])
@@ -307,7 +308,7 @@ function CandleCharts({ series, start, withDividends }: ChartProps) {
                 onHover={setHovered}
                 group={group}
                 hideTime={order < series.length - 1}
-                theme={upDown}
+                theme={theme}
               />
             </Suspense>
           </section>

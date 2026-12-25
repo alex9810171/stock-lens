@@ -54,6 +54,47 @@
   background: var(--page);
 }
 
+/* 深色模式。圖表顏色另外挑選過，在深色底上也能分辨 */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0e131a;
+  --surface: #171d25;
+  --soft: #212a35;
+  --line: #2f3a47;
+  --text: #e6ebf1;
+  --muted: #9dabba;
+  --accent: #74abf7;
+  --accent-soft: #1c2f49;
+  --accent-strong: #97c1fa;
+  --on-accent: #0d1622;
+  --notice: #3d3416;
+  --shadow: rgb(0 0 0 / 55%);
+  --red: #ff8580;
+  --red-soft: #3b2126;
+  --green: #4fc77f;
+  --green-soft: #17332a;
+  --grid: #26303b;
+  --mark: #8794a3;
+  --band: #8794a3;
+  --chart-red: #e5605c;
+  --chart-green: #2fa657;
+  --volume-red: #8a4446;
+  --volume-green: #2f6b45;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #9887ef;
+  --series-5: #d28e05;
+  --band-1: #2c5a8f;
+  --band-2: #3b76b8;
+  --band-3: #5393dc;
+  --band-4: #7fb3ee;
+  --band-5: #b3d3f7;
+  --average-1: #d28e05;
+  --average-2: #338ced;
+  --average-3: #b98ae0;
+}
+
 /* 綠漲紅跌 */
 :root[data-up-down='green-up'] {
   --up: var(--green);
@@ -494,6 +535,11 @@ main:focus {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .problem {

@@ -86,7 +86,7 @@ export function WatchlistPanel({ market, code, directory }: Props) {
               <MenuCheck
                 key={value}
                 label={label}
-                radio
+                radio="watch-sort"
                 checked={watchSort === value}
                 onChange={() => updateSettings({ watchSort: value })}
               />

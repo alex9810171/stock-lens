@@ -4,6 +4,7 @@ import { createStore } from './storage.ts'
 
 export type IndicatorId = 'kd' | 'macd' | 'rsi'
 export type UpDown = 'red-up' | 'green-up'
+export type ThemeChoice = 'system' | 'light' | 'dark'
 
 export interface Settings {
   /** 右側「問 AI」欄是否展開。窄螢幕一律從收合開始 */
@@ -29,6 +30,7 @@ export interface Settings {
   planStart: string
   /** 自選股的排列方式 */
   watchSort: 'custom' | 'change' | 'code'
+  theme: ThemeChoice
   /** 正在看的投資組合 */
   portfolio: string | null
   /** 投資組合走勢圖的期間、內容和比較對象 */
@@ -71,6 +73,7 @@ export function parseSettings(value: unknown): Settings {
         ? saved.planStart
         : '',
     watchSort: oneOf(['custom', 'change', 'code'], saved.watchSort, 'custom'),
+    theme: oneOf(['system', 'light', 'dark'], saved.theme, 'system'),
     portfolio: typeof saved.portfolio === 'string' ? saved.portfolio : null,
     portfolioMonths: oneOf([...MONTH_CHOICES, 0], saved.portfolioMonths, 6),
     portfolioChart: oneOf(['growth', 'value'], saved.portfolioChart, 'growth'),

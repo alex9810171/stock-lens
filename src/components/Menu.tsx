@@ -79,8 +79,8 @@ interface CheckProps {
   checked: boolean
   onChange: (checked: boolean) => void
   disabled?: boolean
-  /** 幾個項目只能選一個 */
-  radio?: boolean
+  /** 幾個項目只能選一個時，同一組使用相同的名稱，才能用方向鍵切換 */
+  radio?: string
 }
 
 export function MenuCheck({ label, checked, onChange, disabled, radio }: CheckProps) {
@@ -88,6 +88,7 @@ export function MenuCheck({ label, checked, onChange, disabled, radio }: CheckPr
     <label className="menu-item">
       <input
         type={radio ? 'radio' : 'checkbox'}
+        name={radio}
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}

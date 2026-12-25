@@ -8,7 +8,8 @@ interface Props {
   /** 右上角的其他按鈕，看圖表時才顯示 */
   tools?: ReactNode
   chart: ReactNode
-  table: ReactNode
+  /** 切換到表格時才產生內容，移動圖表的游標時不必重算 */
+  table: () => ReactNode
   note: ReactNode
 }
 
@@ -32,7 +33,7 @@ export function SectionFrame({ label, lead, tools, chart, table, note }: Props) 
           </button>
         </div>
       </div>
-      {isTable ? table : chart}
+      {isTable ? table() : chart}
       <p className="muted note">{note}</p>
     </section>
   )

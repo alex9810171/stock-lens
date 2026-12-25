@@ -119,7 +119,7 @@ function Details({ stock, records, prices }: {
           />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['日期', '種類', `金額（${unit}）`, '前一天收盤', '參考價', '占股價']}
           rows={records.toReversed().map((row) => ({
@@ -134,7 +134,7 @@ function Details({ stock, records, prices }: {
             ],
           }))}
         />
-      }
+      )}
       note={
         isUs
           ? '除息日和金額由收盤價和還原價推算，是近似值，每股 0.02 美元以下的配息可能沒有列出。只列最近 10 年，金額已依股票分割換算，沒有扣稅。'

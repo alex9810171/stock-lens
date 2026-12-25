@@ -71,7 +71,7 @@ function Details({ rows }: { rows: MonthlyRevenue[] }) {
           />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['月份', '營收', '去年同月', '年增率']}
           rows={months.toReversed().map(({ month, revenue, previous, growth }) => ({
@@ -84,7 +84,7 @@ function Details({ rows }: { rows: MonthlyRevenue[] }) {
             ],
           }))}
         />
-      }
+      )}
       note="單位為新台幣。去年同月優先採用證交所公告，公司重編過時會和當時公布的不同。去年同月不是正數時不計算年增率。"
     />
   )

@@ -112,7 +112,7 @@ function Details({ rows }: { rows: FinancialQuarter[] }) {
           />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['新台幣', ...rows.map(({ date }) => formatQuarter(date))]}
           rows={TABLE.map(({ key, label, isRatio }) => ({
@@ -120,7 +120,7 @@ function Details({ rows }: { rows: FinancialQuarter[] }) {
             cells: [label, ...rows.map((row) => (isRatio ? formatRatio(row[key]) : formatValue(row[key])))],
           }))}
         />
-      }
+      )}
       note="單季數字，第四季由全年推算。金融業沒有毛利和營業利益。ROE 是近四季歸屬母公司的淨利，除以這一季和去年同季的平均權益。"
     />
   )

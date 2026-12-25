@@ -95,7 +95,7 @@ function Details({ rows }: { rows: QuarterlyEps[] }) {
           </p>
         )
       }
-      table={
+      table={() => (
         <DataTable
           headings={[
             '季度',
@@ -115,7 +115,7 @@ function Details({ rows }: { rows: QuarterlyEps[] }) {
             ],
           }))}
         />
-      }
+      )}
       note={`${EPS_METHOD}。去年同季不是正數時，不計算年增率。${
         showCumulative ? '當年累計是從年初到該季的合計，不是單季。' : ''
       }`}

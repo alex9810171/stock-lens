@@ -82,7 +82,7 @@ function Details({ days }: { days: MarginDay[] }) {
           />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['日期', '融資餘額', '融資增減', '融券餘額', '融券增減', '券資比']}
           rows={days.toReversed().map((day) => ({
@@ -97,7 +97,7 @@ function Details({ days }: { days: MarginDay[] }) {
             ],
           }))}
         />
-      }
+      )}
       note="單位為張。融資是借錢買股票，融券是借股票來賣。券資比是融券餘額除以融資餘額。"
     />
   )

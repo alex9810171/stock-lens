@@ -103,7 +103,7 @@ function Details({ days }: { days: InstitutionalDay[] }) {
           />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['期間或日期', ...INVESTORS.map(({ label }) => label)]}
           rows={[
@@ -120,7 +120,7 @@ function Details({ days }: { days: InstitutionalDay[] }) {
             })),
           ]}
         />
-      }
+      )}
       note="單位為張，正數是買超，負數是賣超。外資包含外資自營商。沒有出現的日期，通常是當天三大法人沒有買賣。"
     />
   )

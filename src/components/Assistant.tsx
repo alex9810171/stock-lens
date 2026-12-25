@@ -58,15 +58,24 @@ export function Assistant({ topic, open, onClose }: Props) {
     if (busy || !label.trim()) return
     setBusy(true)
     const text = question.trim()
+    const failed = { text: '', missing: [] }
     const { text: content, missing } = withData
-      ? await topic.build(text)
+      ? await topic.build(text).catch(() => failed)
       : { text: topic.followUp(text), missing: [] }
     // 投資組合的數字先列出來，使用者按下複製才會放到剪貼簿
     const waiting = withData && topic.isPrivate === true && content !== ''
     const copied = !waiting && content !== '' && (await copyText(content))
     setTurns((list) => [
       ...list,
-      { id: Math.max(-1, ...list.map(({ id }) => id)) + 1, question: label.trim(), text: content, withData, missing, copied, waiting },
+      {
+        id: Math.max(-1, ...list.map(({ id }) => id)) + 1,
+        question: label.trim(),
+        text: content,
+        withData,
+        missing,
+        copied,
+        waiting,
+      },
     ])
     if (content) {
       setDraft('')

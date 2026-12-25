@@ -270,7 +270,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
           <PriceStats stock={stock} sources={sources} prices={original} />
         </>
       }
-      table={
+      table={() => (
         <DataTable
           headings={['日期', '開盤', '最高', '最低', '收盤', '漲跌', '成交量']}
           rows={original
@@ -291,7 +291,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
               ],
             }))}
         />
-      }
+      )}
       note={
         <>
           {noteOf(stock, useAdjusted ? prices[0]!.date : null)}

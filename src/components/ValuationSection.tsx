@@ -129,7 +129,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
           )}
         </>
       )}
-      table={
+      table={() => (
         <DataTable
           headings={['日期', '本益比', '股價淨值比', '殖利率']}
           rows={rows
@@ -145,7 +145,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
               ],
             }))}
         />
-      }
+      )}
       note={
         showBand
           ? `五條線是${period}從低到高的本益比，乘上當時的近四季每股盈餘。股價沒有還原，除權息時會跳空。河流圖只說明過去的位置，不代表合理價。`

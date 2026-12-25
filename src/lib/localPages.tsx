@@ -53,6 +53,13 @@ export const FinancialSection = import.meta.env.DEV
       })),
     )
   : null
+export const EtfProfileSection = import.meta.env.DEV
+  ? lazy(() =>
+      import('../components/EtfProfileSection.tsx').then((module) => ({
+        default: module.EtfProfileSection,
+      })),
+    )
+  : null
 export const CompareSection = import.meta.env.DEV
   ? lazy(() =>
       import('../components/CompareSection.tsx').then((module) => ({

@@ -17,7 +17,7 @@ import {
 
 const local = (hash) => parseRoute(hash, true)
 const stock = (code, view = 'overview') => ({ page: 'stock', code, view })
-const idsOf = (item, isLocal) => viewsFor(item, isLocal).map(({ id }) => id)
+const idsOf = (item, isLocal, hasUsData) => viewsFor(item, isLocal, hasUsData).map(({ id }) => id)
 const TWSE = { market: 'twse', kind: 'stock' }
 
 test('網址記錄股票代號和分頁，舊網址繼續可用', () => {
@@ -91,12 +91,29 @@ test('每種股票只顯示有資料的分頁，上市三大法人只在本機�
     'institutional',
     'margin',
     'dividends',
+    'profile',
     'compare',
   ])
+  assert.ok(!idsOf({ market: 'twse', kind: 'etf' }, false).includes('profile'))
   // 上櫃股票的三大法人有開放資料，公開版也能顯示
   assert.ok(idsOf({ market: 'tpex', kind: 'stock' }, false).includes('institutional'))
   assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, true), ['overview', 'dividends', 'compare'])
   assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, false), ['overview'])
+})
+
+test('美股的本益比、EPS 和財報，設定 key 後才顯示', () => {
+  const us = (kind, code) => ({ market: 'us', kind, code })
+  assert.deepEqual(idsOf(us('stock', 'AAPL'), true, false), ['overview', 'dividends', 'compare'])
+  assert.deepEqual(idsOf(us('stock', 'AAPL'), true, true), [
+    'overview',
+    'valuation',
+    'eps',
+    'dividends',
+    'financials',
+    'compare',
+  ])
+  assert.deepEqual(idsOf(us('etf', 'QQQ'), true, true), ['overview', 'dividends', 'profile', 'compare'])
+  assert.deepEqual(idsOf(us('stock', '^GSPC'), true, true), ['overview', 'dividends', 'compare'])
 })
 
 test('每個功能都有不重複的建議問題', () => {

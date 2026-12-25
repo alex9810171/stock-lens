@@ -8,9 +8,11 @@ import { isUsCode, unitOf } from '../lib/markets.ts'
 import { buildPositions, findProblem } from '../lib/portfolio.ts'
 import { portfolioStore } from '../lib/portfolioStore.ts'
 import { routeTo } from '../lib/route.ts'
+import { useServices } from '../lib/services.ts'
 import type { UpcomingDividend } from '../lib/siteFiles.ts'
 import { useStore } from '../lib/storage.ts'
 import { describeUpcoming } from '../lib/upcoming.ts'
+import { fetchUpcomingDividends, toUpcoming, type UsDividend } from '../lib/usFundamentals.ts'
 import { useRates } from '../lib/useRates.ts'
 import { useSeries } from '../lib/useSeries.ts'
 import { watchlists } from '../lib/watchlists.ts'
@@ -61,6 +63,8 @@ export function DividendPage({ directory }: { directory: Directory }) {
   useUsNames(codes, directory)
   const rates = useRates(codes.some(isUsCode))
 
+  const usUpcoming = useUsUpcoming(codes.filter(isUsCode), directory)
+
   const estimates = useMemo(
     () =>
       codes.flatMap((code): AnnualEstimate[] => {
@@ -76,7 +80,7 @@ export function DividendPage({ directory }: { directory: Directory }) {
   const owned = estimates.filter(({ shares }) => shares > 0).sort((a, b) => b.amount - a.amount)
   const others = estimates.filter(({ shares }) => shares === 0).sort((a, b) => b.yield - a.yield)
   const shares = new Map(codes.map((code) => [code, held.get(code)?.shares ?? 0]))
-  const soon = upcomingFor(upcoming ?? [], shares, today)
+  const soon = upcomingFor([...(upcoming ?? []), ...usUpcoming.rows], shares, today)
   const missing = codes.length - estimates.length
   const nameOf = (code: string) => (
     <>
@@ -104,7 +108,7 @@ export function DividendPage({ directory }: { directory: Directory }) {
           ) : (
             <DataTable
               flow
-              headings={['股票', '日期', '種類', '每股內容', '持有股數', '預估現金（元）']}
+              headings={['股票', '日期', '種類', '每股內容', '持有股數', '預估現金']}
               rows={soon.map((item) => ({
                 key: `${item.code}${item.date}`,
                 cells: [
@@ -113,13 +117,19 @@ export function DividendPage({ directory }: { directory: Directory }) {
                   `除${item.kind}`,
                   describeUpcoming(item),
                   item.shares > 0 ? formatShares(item.shares) : '—',
-                  item.amount === null ? '—' : formatAmount(item.amount),
+                  item.amount === null
+                    ? '—'
+                    : `${isUsCode(item.code) ? formatPrice(item.amount) : formatAmount(item.amount)} ${unitOf(item.code)}`,
                 ],
               }))}
             />
           )}
           <p className="muted note">
-            台股依證交所和櫃買中心公告。要在除權息日的前一個交易日收盤時持有，才能領到。美股沒有預告資料。
+            台股依證交所和櫃買中心公告，美股
+            {usUpcoming.isAvailable
+              ? '依公司宣布的日期，來自 Alpha Vantage，預估現金還沒扣掉美國預扣的股利稅'
+              : '要設定 Alpha Vantage 的 key 才有預告'}
+            。要在除權息日的前一個交易日收盤時持有，才能領到。{usUpcoming.problem}
           </p>
 
           <h2>持股的全年股利（估算）</h2>
@@ -163,6 +173,32 @@ export function DividendPage({ directory }: { directory: Directory }) {
       </div>
     </main>
   )
+}
+
+/** 美股持股和自選股已經宣布的除息。持股排在前面，每天的查詢次數用完時先顯示查到的 */
+function useUsUpcoming(codes: string[], directory: Directory) {
+  const { usData } = useServices()
+  const [found, setFound] = useState(new Map<string, UsDividend[]>())
+  const [problem, setProblem] = useState('')
+  const key = codes.filter((code) => !code.startsWith('^')).join()
+
+  useEffect(() => {
+    if (!usData) return
+    let current = true
+    for (const code of key ? key.split(',') : []) {
+      fetchUpcomingDividends(code, todayInTaipei())
+        .then((rows) => current && setFound((known) => new Map(known).set(code, rows)))
+        .catch((error: unknown) => current && setProblem(error instanceof Error ? error.message : ''))
+    }
+    return () => {
+      current = false
+    }
+  }, [usData, key])
+
+  const rows = [...found].flatMap(([code, dividends]) =>
+    dividends.map((dividend) => toUpcoming(code, stockOf(directory, code).name, dividend)),
+  )
+  return { rows, problem, isAvailable: usData }
 }
 
 function Annual({ rows, loading, nameOf }: {

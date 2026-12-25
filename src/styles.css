@@ -1849,6 +1849,11 @@ thead th {
   color: inherit;
 }
 
+.next-dividend {
+  flex: none;
+  padding-top: 12px;
+}
+
 /* 右側 AI 欄 */
 
 .assistant {
@@ -1923,6 +1928,23 @@ thead th {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.answer {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.answer p {
+  white-space: pre-wrap;
+}
+
+.answer ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
 }
 
 .reply-actions {

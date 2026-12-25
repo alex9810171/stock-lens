@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { SLOT_COLORS } from '../lib/colors.ts'
 import { formatAxisNumber, formatMoney, formatPercent, formatQuarter } from '../lib/format.ts'
 import type { FinancialQuarter } from '../lib/statements.ts'
+import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
@@ -12,9 +13,14 @@ import { Stats } from './Stats.tsx'
 
 const QUARTERS = 8
 
-export const FinancialSection = ({ source }: { source: StockSource<FinancialQuarter[]> }) => (
+interface Props {
+  stock: Stock
+  source: StockSource<FinancialQuarter[]>
+}
+
+export const FinancialSection = ({ stock, source }: Props) => (
   <LoadedData source={source} name="財報" emptyText="這檔股票沒有財報資料。">
-    {(rows) => <Details rows={rows.slice(-QUARTERS)} />}
+    {(rows) => <Details isUs={stock.market === 'us'} rows={rows.slice(-QUARTERS)} />}
   </LoadedData>
 )
 
@@ -47,7 +53,7 @@ const TABLE: { key: Key; label: string; isRatio?: boolean }[] = [
 const formatRatio = (value: number | null) => (value === null ? '—' : formatPercent(value))
 const formatValue = (value: number | null) => (value === null ? '—' : formatMoney(value))
 
-function Details({ rows }: { rows: FinancialQuarter[] }) {
+function Details({ isUs, rows }: { isUs: boolean; rows: FinancialQuarter[] }) {
   const [selected, setSelected] = useState<number | null>(null)
   const latest = rows.at(-1)!
   const index = selected !== null && rows[selected] ? selected : rows.length - 1
@@ -103,7 +109,7 @@ function Details({ rows }: { rows: FinancialQuarter[] }) {
           )}
           <Stats
             items={[
-              { label: '母公司淨利', value: formatValue(latest.parentIncome ?? latest.netIncome) },
+              { label: isUs ? '稅後淨利' : '母公司淨利', value: formatValue(latest.parentIncome ?? latest.netIncome) },
               { label: '毛利率', value: formatRatio(latest.grossMargin) },
               { label: '營益率', value: formatRatio(latest.operatingMargin) },
               { label: 'ROE（近四季）', value: formatRatio(latest.roe) },
@@ -114,14 +120,18 @@ function Details({ rows }: { rows: FinancialQuarter[] }) {
       }
       table={() => (
         <DataTable
-          headings={['新台幣', ...rows.map(({ date }) => formatQuarter(date))]}
-          rows={TABLE.map(({ key, label, isRatio }) => ({
+          headings={[isUs ? '財報幣別' : '新台幣', ...rows.map(({ date }) => formatQuarter(date))]}
+          rows={TABLE.filter(({ key }) => !isUs || key !== 'parentIncome').map(({ key, label, isRatio }) => ({
             key,
             cells: [label, ...rows.map((row) => (isRatio ? formatRatio(row[key]) : formatValue(row[key])))],
           }))}
         />
       )}
-      note="單季數字，第四季由全年推算。金融業沒有毛利和營業利益。ROE 是近四季歸屬母公司的淨利，除以這一季和去年同季的平均權益。"
+      note={
+        isUs
+          ? '單季數字，金額是公司財報的幣別，美國公司是美元。季度以結束的月份標示，和公司的會計年度不一定相同。ROE 是近四季淨利，除以這一季和去年同季的平均權益。資料來源：Alpha Vantage。'
+          : '單季數字，第四季由全年推算。金融業沒有毛利和營業利益。ROE 是近四季歸屬母公司的淨利，除以這一季和去年同季的平均權益。'
+      }
     />
   )
 }

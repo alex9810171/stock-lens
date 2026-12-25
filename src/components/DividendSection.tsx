@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { monthsBefore, todayInTaipei } from '../lib/dates.ts'
 import { dividendsBetween, type DividendRecord } from '../lib/dividends.ts'
 import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { unitOf } from '../lib/markets.ts'
 import { inCurrentShares, trailingYield } from '../lib/performance.ts'
 import type { DailyPrice } from '../lib/prices.ts'
+import { useServices } from '../lib/services.ts'
 import type { Stock } from '../lib/stocks.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import type { StockSource } from '../lib/useStockData.ts'
+import { fetchUpcomingDividends } from '../lib/usFundamentals.ts'
 import { DataTable } from './DataTable.tsx'
 import { LoadedData } from './LoadedData.tsx'
 import { MiniChart } from './MiniChart.tsx'
@@ -20,7 +23,37 @@ interface Props {
   prices: StockSource<DailyPrice[]>
 }
 
-export const DividendSection = ({ stock, dividends, prices }: Props) => (
+export const DividendSection = (props: Props) => {
+  const { usData } = useServices()
+  const { stock } = props
+  return (
+    <>
+      {stock.market === 'us' && usData && !stock.code.startsWith('^') && <NextDividend code={stock.code} />}
+      <History {...props} />
+    </>
+  )
+}
+
+/** 美股已經宣布的下一次除息 */
+function NextDividend({ code }: { code: string }) {
+  const load = useCallback(() => fetchUpcomingDividends(code, todayInTaipei()), [code])
+  const { data, problem } = useLoaded(load)
+  const next = data?.[0]
+  return (
+    <p className="next-dividend" role="status">
+      {next ? (
+        <>
+          下一次除息：<b>{next.date}</b>，每股 {Number(next.amount.toFixed(4))} 美元
+          {next.paid && `，${next.paid} 發放`}
+        </>
+      ) : (
+        <span className="muted">{problem ?? (data ? '公司還沒有宣布下一次除息。' : '正在查詢下一次除息…')}</span>
+      )}
+    </p>
+  )
+}
+
+const History = ({ stock, dividends, prices }: Props) => (
   <LoadedData source={dividends} name="股利" emptyText="沒有除權息紀錄。">
     {(all) => {
       const start = monthsBefore(todayInTaipei(), US_YEARS * 12)

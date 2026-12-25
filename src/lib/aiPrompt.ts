@@ -34,7 +34,7 @@ import {
   yearRange,
   type DailyPrice,
 } from './prices.ts'
-import { EPS_METHOD, SOURCE_NAME } from './source.ts'
+import { EPS_METHOD, SOURCE_NAME, US_EPS_METHOD } from './source.ts'
 import type { FinancialQuarter } from './statements.ts'
 import type { Stock } from './stocks.ts'
 
@@ -48,6 +48,8 @@ export interface PromptData {
   dividends?: DividendRecord[] | null
   margin?: MarginDay[] | null
   financials?: FinancialQuarter[] | null
+  /** ETF 的淨值、費用和持股，每項一行 */
+  profile?: string[] | null
 }
 
 /** 各項資料的名稱，也用在提示缺少哪一項 */
@@ -60,6 +62,7 @@ export const DATA_NAMES: Record<keyof PromptData, string> = {
   dividends: '除權息',
   margin: '融資融券',
   financials: '財報',
+  profile: 'ETF 資料',
 }
 
 const PRICE_DAYS = 20
@@ -111,12 +114,13 @@ export function buildPrompt(
 ${RULES}
 
 數據整理日期：${today}
-資料來源：${isUs ? 'FinMind' : `${SOURCE_NAME}，以臺灣證券交易所和證券櫃檯買賣中心公告為準`}`,
+資料來源：${isUs ? `FinMind${data.eps || data.financials || data.profile ? '、Alpha Vantage' : ''}` : `${SOURCE_NAME}，以臺灣證券交易所和證券櫃檯買賣中心公告為準`}`,
     section('股價', data.prices, (prices) => pricePart(prices, stock)),
     ...optional('本益比', data.valuations, valuationPart),
     ...optional('月營收', data.revenue, revenuePart),
-    ...optional('EPS（每股盈餘）', data.eps, epsPart),
-    ...optional('財報', data.financials, financialPart),
+    ...optional('EPS（每股盈餘）', data.eps, (rows) => epsPart(rows, stock)),
+    ...optional('財報', data.financials, (rows) => financialPart(rows, isUs)),
+    ...optional('ETF 資料', data.profile, (lines) => lines.map((line) => `- ${line}`).join('\n')),
     ...optional('三大法人買賣超', data.institutional, (days) => institutionalPart(days, today)),
     ...optional('融資融券', data.margin, marginPart),
     ...optional('除權息', data.dividends, (rows) => dividendPart(rows, data.prices ?? [], stock)),
@@ -216,11 +220,11 @@ ${table(
 )}`
 }
 
-function epsPart(rows: QuarterlyEps[]): string {
+function epsPart(rows: QuarterlyEps[], { code }: Named): string {
   const quarters = withEpsGrowth(rows).slice(-EPS_QUARTERS)
   // 有些季度算不出單季時，才需要另外列出累計
   const showCumulative = quarters.some(({ eps }) => eps === null)
-  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為元，${EPS_METHOD}，去年同季不是正數時不計算年增率。${
+  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為${unitOf(code)}，${isUsCode(code) ? US_EPS_METHOD : EPS_METHOD}，去年同季不是正數時不計算年增率。${
     showCumulative
       ? '「當年累計」是從年初到該季的合計，不是單季。單季寫「—」代表資料累積的時間還不夠，算不出來，請不要用累計推測。'
       : ''
@@ -288,11 +292,11 @@ ${table(
 )}`
 }
 
-function financialPart(rows: FinancialQuarter[]): string {
+function financialPart(rows: FinancialQuarter[], isUs: boolean): string {
   const quarters = rows.slice(-EPS_QUARTERS)
   const money = (value: number | null) => (value === null ? '—' : formatMoney(value))
   const ratio = (value: number | null) => (value === null ? '—' : formatPercent(value))
-  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。金額為新台幣單季數字，第四季由全年推算。ROE 是近四季歸屬母公司淨利除以平均權益。寫「—」代表沒有揭露或無法計算，例如金融業沒有毛利。
+  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。${isUs ? '金額為財報幣別的單季數字，季度以結束的月份標示。' : '金額為新台幣單季數字，第四季由全年推算。'}ROE 是近四季歸屬母公司淨利除以平均權益。寫「—」代表沒有揭露或無法計算，例如金融業沒有毛利。
 
 ${table(
   ['季度', '營業收入', '毛利率', '營益率', '淨利率', '母公司淨利', 'ROE', '負債比率'],

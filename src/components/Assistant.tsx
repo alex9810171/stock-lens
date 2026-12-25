@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Topic } from '../lib/aiTopics.ts'
+import { loadAskModule } from '../lib/localOnly.ts'
+import { useServices } from '../lib/services.ts'
+import { IS_LOCAL } from '../lib/source.ts'
+import { AnswerText } from './AnswerText.tsx'
 import { Icon } from './Icon.tsx'
 
 const AI_TOOLS = [
@@ -18,6 +22,8 @@ interface Turn {
   copied: boolean
   /** 內容包含個人資料，還在等使用者決定要不要複製 */
   waiting: boolean
+  /** 直接向 Gemini 提問時才有 */
+  reply?: { status: 'asking' } | { status: 'done'; text: string; model: string } | { status: 'failed'; reason: string }
 }
 
 interface Props {
@@ -36,12 +42,15 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** 整理問題和數據，交給使用者自己的 AI 工具回答 */
+/** 整理問題和數據。設定了 Gemini 的 key 時直接回答，否則交給使用者自己的 AI 工具 */
 export function Assistant({ topic, open, onClose }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [withData, setWithData] = useState(true)
   const [busy, setBusy] = useState(false)
+  // 免費版的內容可能被 Google 用來改進產品，所以投資組合不傳出去
+  const canAnswer = useServices().gemini && !topic.isPrivate
+  const asking = useRef<AbortController>(null)
   const close = useRef<HTMLButtonElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -50,14 +59,55 @@ export function Assistant({ topic, open, onClose }: Props) {
     if (open) close.current?.focus()
   }, [open])
 
+  useEffect(() => () => asking.current?.abort(), [])
+
   useEffect(() => {
     if (turns.length > 0) end.current?.scrollIntoView({ block: 'nearest' })
   }, [turns.length])
+
+  const add = (turn: Omit<Turn, 'id'>) => {
+    const id = Math.max(-1, ...turns.map((item) => item.id)) + 1
+    setTurns((list) => [...list, { ...turn, id }])
+    return id
+  }
+  const update = (id: number, changes: Partial<Turn>) =>
+    setTurns((list) => list.map((item) => (item.id === id ? { ...item, ...changes } : item)))
+
+  /** 向 Gemini 提問。失敗時保留整理好的內容，可以改成複製 */
+  async function answer(label: string, question: string) {
+    const earlier = turns.flatMap(({ question: asked, reply }) =>
+      reply?.status === 'done' ? [{ question: asked, answer: reply.text }] : [],
+    )
+    const base = { question: label, text: '', withData: true, missing: [], copied: false, waiting: false }
+    const id = add({ ...base, reply: { status: 'asking' } })
+    setDraft('')
+    const controller = new AbortController()
+    asking.current = controller
+    const { text, missing } = await topic.build(question).catch(() => ({ text: '', missing: [] }))
+    if (!text) return update(id, { reply: undefined })
+    try {
+      const { askAi } = await loadAskModule()
+      const { text: reply, model } = await askAi(text, earlier, controller.signal)
+      update(id, { text, missing, reply: { status: 'done', text: reply, model } })
+    } catch (error) {
+      const reason = controller.signal.aborted
+        ? '已經停止。'
+        : error instanceof Error
+          ? error.message
+          : 'Gemini 沒有回應。'
+      update(id, { text, missing, reply: { status: 'failed', reason } })
+    }
+  }
 
   async function ask(label: string, question = label) {
     if (busy || !label.trim()) return
     setBusy(true)
     const text = question.trim()
+    if (IS_LOCAL && canAnswer) {
+      await answer(label.trim(), text)
+      setBusy(false)
+      return
+    }
     const failed = { text: '', missing: [] }
     const { text: content, missing } = withData
       ? await topic.build(text).catch(() => failed)
@@ -65,18 +115,7 @@ export function Assistant({ topic, open, onClose }: Props) {
     // 投資組合的數字先列出來，使用者按下複製才會放到剪貼簿
     const waiting = withData && topic.isPrivate === true && content !== ''
     const copied = !waiting && content !== '' && (await copyText(content))
-    setTurns((list) => [
-      ...list,
-      {
-        id: Math.max(-1, ...list.map(({ id }) => id)) + 1,
-        question: label.trim(),
-        text: content,
-        withData,
-        missing,
-        copied,
-        waiting,
-      },
-    ])
+    add({ question: label.trim(), text: content, withData, missing, copied, waiting })
     if (content) {
       setDraft('')
       // 同一個 AI 對話裡追問時，不必每次都重貼整份數據
@@ -87,9 +126,7 @@ export function Assistant({ topic, open, onClose }: Props) {
 
   async function copyAgain(turn: Turn) {
     const copied = await copyText(turn.text)
-    setTurns((list) =>
-      list.map((item) => (item.id === turn.id ? { ...item, copied, waiting: false } : item)),
-    )
+    update(turn.id, { copied, waiting: false, reply: undefined })
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -117,7 +154,11 @@ export function Assistant({ topic, open, onClose }: Props) {
             >
             <Icon name="close" />
           </button>
-          <p className="muted">整理好問題和數據，貼到你自己的 AI 工具</p>
+          <p className="muted">
+            {IS_LOCAL && canAnswer
+              ? '由 Google Gemini 回答，問題和這裡的股票數據會傳給 Google'
+              : `${IS_LOCAL && topic.isPrivate ? '投資組合不會自動傳出去。' : ''}整理好問題和數據，貼到你自己的 AI 工具`}
+          </p>
         </div>
 
         <div className="conversation" role="log">
@@ -127,6 +168,7 @@ export function Assistant({ topic, open, onClose }: Props) {
               key={turn.id}
               turn={turn}
               onCopy={() => void copyAgain(turn)}
+              onStop={() => asking.current?.abort()}
               onDiscard={() => {
                 setTurns((list) => list.filter(({ id }) => id !== turn.id))
                 setWithData(true)
@@ -167,16 +209,20 @@ export function Assistant({ topic, open, onClose }: Props) {
             onKeyDown={handleKeyDown}
           />
           <div className="composer-actions">
-            <label>
-              <input
-                type="checkbox"
-                checked={withData}
-                onChange={(event) => setWithData(event.target.checked)}
-              />
-              附上數據
-            </label>
+            {canAnswer ? (
+              <span className="muted">會附上數據</span>
+            ) : (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={withData}
+                  onChange={(event) => setWithData(event.target.checked)}
+                />
+                附上數據
+              </label>
+            )}
             <button type="submit" className="button primary" disabled={busy || !draft.trim()}>
-              {busy ? '整理中…' : '整理並複製'}
+              {canAnswer ? (busy ? '回答中…' : '送出') : busy ? '整理中…' : '整理並複製'}
             </button>
           </div>
         </form>
@@ -195,12 +241,67 @@ function describeTurn({ text, withData, missing, copied, waiting }: Turn): strin
   return `已複製${content}，${where}${lack}`
 }
 
-function TurnView({ turn, onCopy, onDiscard }: {
+/** Gemini 的回答、等待中或失敗的說明 */
+function Reply({ turn, onCopy, onStop }: { turn: Turn; onCopy: () => void; onStop: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const reply = turn.reply!
+  if (reply.status === 'asking') {
+    return (
+      <>
+        <p role="status">正在回答，大約需要 10 到 30 秒…</p>
+        <div className="reply-actions">
+          <button type="button" onClick={onStop}>
+            停止
+          </button>
+        </div>
+      </>
+    )
+  }
+  if (reply.status === 'failed') {
+    return (
+      <>
+        <p>{reply.reason}也可以複製問題和數據，貼到其他 AI 工具。</p>
+        <div className="tools">
+          <button type="button" className="button primary" onClick={onCopy}>
+            複製問題和數據
+          </button>
+        </div>
+      </>
+    )
+  }
+  return (
+    <>
+      <AnswerText text={reply.text} />
+      <p className="muted note">
+        {turn.missing.length > 0 && `缺少載入失敗的資料：${turn.missing.join('、')}。`}
+        AI 可能出錯，請和畫面上的數字核對。（{reply.model}）
+      </p>
+      <div className="reply-actions">
+        <button type="button" onClick={() => void copyText(reply.text).then(setCopied)}>
+          {copied ? '已複製' : '複製回答'}
+        </button>
+      </div>
+    </>
+  )
+}
+
+function TurnView({ turn, onCopy, onDiscard, onStop }: {
   turn: Turn
   onCopy: () => void
   onDiscard: () => void
+  onStop: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  if (turn.reply) {
+    return (
+      <div className="turn">
+        <p className="question">{turn.question}</p>
+        <div className="reply">
+          <Reply turn={turn} onCopy={onCopy} onStop={onStop} />
+        </div>
+      </div>
+    )
+  }
   const showText = turn.text !== '' && (expanded || !turn.copied)
   return (
     <div className="turn">

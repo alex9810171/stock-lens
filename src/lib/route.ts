@@ -1,6 +1,7 @@
 import { RANKINGS, type RankingId } from './marketFile.ts'
 import { MARKET_INDEXES, type IndexId } from './marketIndexes.ts'
 import { isUsCode } from './markets.ts'
+import { services } from './services.ts'
 import { IS_LOCAL } from './source.ts'
 import type { Stock } from './stocks.ts'
 
@@ -14,6 +15,7 @@ const ALL_VIEWS = [
   { id: 'margin', label: '融資融券' },
   { id: 'dividends', label: '股利' },
   { id: 'financials', label: '財報' },
+  { id: 'profile', label: 'ETF 資料' },
   { id: 'compare', label: '比較' },
 ] as const
 
@@ -22,18 +24,30 @@ export type ViewId = (typeof ALL_VIEWS)[number]['id']
 /** 只有一般公司才有的項目，ETF 沒有 */
 const COMPANY_VIEWS: ViewId[] = ['valuation', 'revenue', 'eps', 'financials']
 /** 需要 FinMind 的歷史資料，公開版不提供 */
-const LOCAL_VIEWS: ViewId[] = ['margin', 'dividends', 'financials', 'compare']
-/** 美股目前有資料的項目 */
+const LOCAL_VIEWS: ViewId[] = ['margin', 'dividends', 'financials', 'profile', 'compare']
+/** 美股一定有資料的項目 */
 const US_VIEWS: ViewId[] = ['overview', 'dividends', 'compare']
+/** 設定 Alpha Vantage 的 key 後才有的項目 */
+const US_COMPANY_VIEWS: ViewId[] = ['valuation', 'eps', 'financials']
 
 /**
  * 這檔股票有哪些分頁。
  * 上市股票的三大法人沒有開放資料，公開的網站不提供，上櫃股票則有。
  */
-export const viewsFor = (stock: Pick<Stock, 'market' | 'kind'>, isLocal = IS_LOCAL) =>
+export const viewsFor = (
+  stock: Pick<Stock, 'market' | 'kind'> & { code?: string },
+  isLocal = IS_LOCAL,
+  hasUsData = services.get().usData,
+) =>
   ALL_VIEWS.filter(({ id }) => {
     if (LOCAL_VIEWS.includes(id) && !isLocal) return false
-    if (stock.market === 'us') return US_VIEWS.includes(id)
+    if (stock.market === 'us') {
+      // ^GSPC 這類指數沒有公司資料
+      if (US_VIEWS.includes(id)) return true
+      if (!hasUsData || stock.code?.startsWith('^')) return false
+      return stock.kind === 'etf' ? id === 'profile' : US_COMPANY_VIEWS.includes(id)
+    }
+    if (id === 'profile') return stock.kind === 'etf'
     if (COMPANY_VIEWS.includes(id)) return stock.kind === 'stock'
     return id !== 'institutional' || isLocal || stock.market === 'tpex'
   })

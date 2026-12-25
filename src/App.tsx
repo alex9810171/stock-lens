@@ -11,6 +11,7 @@ import { stockOf, useDirectory } from './lib/directory.ts'
 import { DividendPage, EtfPage, PortfolioHome, RecurringPage } from './lib/localPages.tsx'
 import { isUsCode } from './lib/markets.ts'
 import { isDetail, modeOf, parseRoute, routeTo } from './lib/route.ts'
+import { loadServices } from './lib/services.ts'
 import { settings, updateSettings } from './lib/settings.ts'
 import { useStore } from './lib/storage.ts'
 import { useTheme } from './lib/theme.ts'
@@ -56,6 +57,8 @@ export function App() {
   const asking = canAsk && (wide ? assistant : sliding)
   // 同一檔股票切換分頁時不算新的畫面
   useStartAtTop(code ?? (route.page === 'sectors' ? `sectors/${route.name}` : route.page))
+
+  useEffect(() => void loadServices(), [])
 
   useEffect(() => {
     const handleHashChange = () => setRoute(parseRoute(location.hash))

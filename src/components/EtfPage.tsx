@@ -14,6 +14,7 @@ import {
   type EtfRow,
   type EtfSeries,
 } from '../lib/etf.ts'
+import { premiumOn, type EtfTable as EtfFactTable } from '../lib/etfFacts.ts'
 import { etfOptions, updateEtf } from '../lib/etfStore.ts'
 import {
   directionOf,
@@ -22,6 +23,7 @@ import {
   formatPercent,
   formatPrice,
 } from '../lib/format.ts'
+import { requestLocalApi } from '../lib/localApi.ts'
 import { lotSizeOf, unitOf } from '../lib/markets.ts'
 import type { PeriodId } from '../lib/performance.ts'
 import { routeTo } from '../lib/route.ts'
@@ -29,6 +31,7 @@ import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { useChartTheme } from '../lib/theme.ts'
 import { ETF_MONTHS, useEtfList } from '../lib/useEtfList.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useSeries } from '../lib/useSeries.ts'
 import { AssistantSlot } from './AssistantSlot.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
@@ -149,7 +152,13 @@ export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
               <CandleCharts series={selected} start={start} withDividends={withDividends} />
             )}
             <Notes rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
-            <EtfTable rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
+            <EtfTable
+              rows={rows}
+              series={all}
+              period={period}
+              label={periodLabel}
+              withDividends={withDividends}
+            />
             {errors.size + incomplete > 0 && !loading && (
               <p className="notice" role="status">
                 {errors.size + incomplete} 檔的股價或除權息紀錄沒有載入，表格沒有列出。
@@ -163,7 +172,8 @@ export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
               {withDividends
                 ? '報酬含配息，假設在除息日用配息買回同一檔，不扣稅費。配息貢獻是含息報酬減去股價漲跌，單位是百分點。'
                 : '報酬只看股價。'}
-              報酬以各自的幣別計算，沒有換算匯率。最大回落是近 1 年股價從高點跌到低點的幅度，有
+              報酬以各自的幣別計算，沒有換算匯率。折溢價和費用率來自投信投顧公會，只有台股
+              ETF 有。投資國外的有時差，不計算折溢價。費用率是去年全年實際扣除的。最大回落是近 1 年股價從高點跌到低點的幅度，有
               * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 列出已經存檔、成交金額較大的 40 檔，其他的在左側勾選後也會列入。過去表現不代表未來。
             </p>
           </div>
@@ -345,12 +355,28 @@ function Notes({ rows, period, label, withDividends }: TableProps) {
 const COLUMNS: PeriodId[] = ['1w', '1m', '3m', '1y']
 const COLUMN_LABELS: Record<string, string> = { '1w': '1 週', '1m': '1 個月', '3m': '3 個月', '1y': '1 年' }
 
+const loadEtfTable = () => requestLocalApi<EtfFactTable>('etf-table')
+
 /** 可以排序的表格，預設依目前期間的報酬由高到低 */
-function EtfTable({ rows, period, withDividends }: TableProps) {
+function EtfTable({ rows, series, period, withDividends }: TableProps & { series: EtfSeries[] }) {
+  const { data: facts } = useLoaded(loadEtfTable)
+  // 折溢價要用淨值那一天的收盤價
+  const premiums = useMemo(
+    () =>
+      new Map(
+        series.map(({ code, prices }) => {
+          const fact = facts?.[code]
+          return [code, fact ? premiumOn(prices, { date: fact[0], nav: fact[1], isForeign: fact[3] }) : null]
+        }),
+      ),
+    [series, facts],
+  )
   const [sort, setSort] = useState<{ key: string; descending: boolean } | null>(null)
   const valueOf = (row: EtfRow, key: string): number | null => {
     if (key === 'gain') return dividendGain(row, period)
     if (key === 'yield') return row.dividendYield
+    if (key === 'premium') return premiums.get(row.code) ?? null
+    if (key === 'fee') return facts?.[row.code]?.[2] ?? null
     if (key === 'drawdown') return row.drawdown
     return (withDividends ? row.total : row.price)[key as PeriodId]
   }
@@ -386,6 +412,8 @@ function EtfTable({ rows, period, withDividends }: TableProps) {
         ...columns.map((id) => heading(id, COLUMN_LABELS[id] ?? '6 個月')),
         ...(withDividends ? [heading('gain', '配息貢獻')] : []),
         heading('yield', '殖利率'),
+        heading('premium', '折溢價'),
+        heading('fee', '費用率'),
         heading('drawdown', '最大回落'),
       ]}
       rows={sorted.map((row) => {
@@ -400,6 +428,8 @@ function EtfTable({ rows, period, withDividends }: TableProps) {
             ...columns.map((id) => growth(valueOf(row, id))),
             ...(withDividends ? [gain === null ? '—' : formatPrice(Math.max(gain, 0))] : []),
             row.dividendYield === null ? '—' : formatPercent(row.dividendYield),
+            growth(valueOf(row, 'premium')),
+            valueOf(row, 'fee') === null ? '—' : formatPercent(valueOf(row, 'fee')!),
             <>
               {growth(row.drawdown)}
               {row.isYoung && ' *'}

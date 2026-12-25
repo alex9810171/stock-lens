@@ -38,7 +38,8 @@ const LOCAL_ONLY = {
   美股資料: ['USStockPrice', 'USStockInfo', 'Vanguard'],
   定期定額試算和股利行事曆: ['每月投入', '全年股利'],
   投資組合: ['stock-lens:portfolios', '記錄交易', '未實現損益', 'XIRR'],
-  本機資料服務: ['/api/finmind', '/api/portfolio', '/api/saved'],
+  本機資料服務: ['/api/finmind', '/api/portfolio', '/api/saved', '/api/services'],
+  需要個人key的服務: ['etf-details', 'INCOME_STATEMENT', '先前的問答', '投信投顧公會', '前十大持股'],
   需要授權的資料: [
     'TaiwanStockDividendResult',
     'TaiwanStockSplitPrice',

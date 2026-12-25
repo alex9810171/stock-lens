@@ -4,6 +4,7 @@ import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { summarize, type Valuation } from '../lib/fundamentals.ts'
 import { HISTORY_MONTHS } from '../lib/history.ts'
 import type { DailyPrice } from '../lib/prices.ts'
+import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
 import { buildBand, type ValuationBand } from '../lib/valuationBand.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
@@ -18,11 +19,12 @@ import { Stats } from './Stats.tsx'
 const TABLE_DAYS = 60
 
 interface Props {
+  stock: Stock
   source: StockSource<Valuation[]>
   prices: StockSource<DailyPrice[]>
 }
 
-export function ValuationSection({ source, prices: { state } }: Props) {
+export function ValuationSection({ stock, source, prices: { state } }: Props) {
   const prices = state.status === 'ready' ? state.data : NO_PRICES
   return (
     <LoadedData
@@ -30,7 +32,7 @@ export function ValuationSection({ source, prices: { state } }: Props) {
       name="本益比"
       emptyText="沒有本益比資料。ETF 等商品沒有這項資料。"
     >
-      {(rows) => <Details rows={rows} prices={prices} />}
+      {(rows) => <Details isUs={stock.market === 'us'} rows={rows} prices={prices} />}
     </LoadedData>
   )
 }
@@ -51,7 +53,7 @@ function tickOf(rows: Valuation[], index: number) {
   return month.endsWith('-07') ? '7 月' : undefined
 }
 
-function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) {
+function Details({ isUs, rows, prices }: { isUs: boolean; rows: Valuation[]; prices: DailyPrice[] }) {
   const [selected, setSelected] = useState<number | null>(null)
   const [kind, setKind] = useState<'line' | 'band'>('line')
   const band = useMemo(() => buildBand(rows, prices), [rows, prices])
@@ -98,7 +100,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
             items={[
               { label: '日期', value: shown.date },
               { label: '本益比', value: formatRatio(shown.per) },
-              { label: '股價淨值比', value: formatRatio(shown.pbr) },
+              ...(isUs ? [] : [{ label: '股價淨值比', value: formatRatio(shown.pbr) }]),
               { label: '殖利率', value: formatPercent(shown.dividendYield) },
             ]}
           />
@@ -131,7 +133,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
       )}
       table={() => (
         <DataTable
-          headings={['日期', '本益比', '股價淨值比', '殖利率']}
+          headings={['日期', '本益比', ...(isUs ? [] : ['股價淨值比']), '殖利率']}
           rows={rows
             .slice(-TABLE_DAYS)
             .reverse()
@@ -140,7 +142,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
               cells: [
                 row.date,
                 formatPrice(row.per),
-                formatPrice(row.pbr),
+                ...(isUs ? [] : [formatPrice(row.pbr)]),
                 formatPercent(row.dividendYield),
               ],
             }))}
@@ -149,7 +151,7 @@ function Details({ rows, prices }: { rows: Valuation[]; prices: DailyPrice[] }) 
       note={
         showBand
           ? `五條線是${period}從低到高的本益比，乘上當時的近四季每股盈餘。股價沒有還原，除權息時會跳空。河流圖只說明過去的位置，不代表合理價。`
-          : '虧損的公司沒有本益比，圖上會留白。'
+          : `虧損的公司沒有本益比，圖上會留白。${isUs ? '本益比是當天股價除以當時已經公布的近四季調整後 EPS，和其他網站用財報 EPS 計算的可能不同。' : ''}`
       }
     />
   )

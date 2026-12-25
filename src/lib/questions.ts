@@ -43,6 +43,7 @@ const SUGGESTIONS: Record<ViewId, Suggestion[]> = {
     { label: 'ROE 的變化主要來自哪裡？' },
     SUMMARY,
   ],
+  profile: [{ label: '費用和持股有什麼特點？' }, { label: '持股集中在哪些公司？' }, SUMMARY],
   compare: [{ label: '這幾檔的走勢差在哪裡？' }, SUMMARY],
 }
 
@@ -56,7 +57,7 @@ const TOPICS: [ViewId, string][] = [
 ]
 
 export function suggestionsFor(
-  stock: Pick<Stock, 'market' | 'kind'>,
+  stock: Pick<Stock, 'market' | 'kind'> & { code?: string },
   view: ViewId,
   views: ViewId[] = viewsFor(stock).map(({ id }) => id),
 ): Suggestion[] {

@@ -1,6 +1,7 @@
 import type { PromptData } from './aiPrompt.ts'
 import { monthsBefore } from './dates.ts'
 import { HISTORY_MONTHS } from './history.ts'
+import { loadEtfTextModule } from './localOnly.ts'
 import {
   loadDividends,
   loadEps,
@@ -17,7 +18,7 @@ import type { Stock } from './stocks.ts'
 
 /**
  * 查詢條件和畫面相同，所以已經載入的資料會直接使用，只查詢還沒載入或失敗的項目。
- * 融資融券和財報比較少用到，正在看那個分頁時才附上，節省查詢次數。
+ * 融資融券、財報和 ETF 資料比較少用到，正在看那個分頁時才附上，節省查詢次數。
  */
 export async function loadPromptData(
   stock: Stock,
@@ -44,5 +45,11 @@ export async function loadPromptData(
       loadIf(view === 'margin' && has('margin'), loadMargin, HISTORY_MONTHS.margin),
       loadIf(view === 'financials' && has('financials'), loadFinancials, HISTORY_MONTHS.statements),
     ])
-  return { prices, valuations, revenue, eps, institutional, dividends, margin, financials }
+  const profile =
+    view === 'profile' && has('profile')
+      ? await loadEtfTextModule()
+          .then(({ loadEtfText }) => loadEtfText(stock.code, prices ?? []))
+          .catch(() => null)
+      : undefined
+  return { prices, valuations, revenue, eps, institutional, dividends, margin, financials, profile }
 }

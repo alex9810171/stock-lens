@@ -45,7 +45,7 @@ import {
 } from './historyFile.ts'
 import { HISTORY_MONTHS } from './history.ts'
 import type { InstitutionalDay } from './institutional.ts'
-import { loadUsModule } from './localOnly.ts'
+import { loadUsFundamentals, loadUsModule } from './localOnly.ts'
 import type { MarginDay } from './margin.ts'
 import { loadMarketFile } from './marketFile.ts'
 import { MARKET_INDEXES } from './marketIndexes.ts'
@@ -243,13 +243,26 @@ export const loadIndexPrices: Loader<DailyPrice> = async (code, startDate) => {
   }
 }
 
-export const loadValuations = createLoader<Valuation>({
+const loadTwValuations = createLoader<Valuation>({
   isDaily: true,
   stored: storedValuations,
   saved: savedValuations,
   finmind: fetchValuations,
   periodOf: (row) => row.date,
 })
+
+/** 美股沒有現成的本益比，用股價和當時已經公布的近四季 EPS 計算 */
+export const loadValuations: Loader<Valuation> = async (...request) => {
+  const [code, startDate] = request
+  if (!isUsCode(code)) return loadTwValuations(...request)
+  const [{ fetchUsEarnings, toUsValuations }, prices, dividends] = await Promise.all([
+    loadUsFundamentals(),
+    loadUsPrices(code, daysBefore(startDate, 366)),
+    loadDividends(code, daysBefore(startDate, 366), true),
+  ])
+  const earnings = await fetchUsEarnings(code)
+  return { rows: toUsValuations(prices.rows, earnings, dividends?.rows ?? [], startDate) }
+}
 
 export const loadRevenue = createLoader<MonthlyRevenue>({
   stored: storedRevenue,
@@ -267,6 +280,11 @@ const loadEpsRecords = createLoader<EpsRecord>({
 
 // 合併完才計算單季，因為累計要減去前幾季
 export const loadEps: Loader<QuarterlyEps> = async (...request) => {
+  const [code, startDate] = request
+  if (isUsCode(code)) {
+    const earnings = await (await loadUsFundamentals()).fetchUsEarnings(code)
+    return { rows: earnings.filter(({ date }) => date >= startDate).map(({ date, eps }) => ({ date, eps })) }
+  }
   const loaded = await loadEpsRecords(...request)
   return loaded && { ...loaded, rows: toQuarterlyEps(loaded.rows) }
 }
@@ -323,6 +341,10 @@ export const loadMargin: Loader<MarginDay> = async (code, startDate) =>
 /** 損益表和資產負債表。存檔有損益表時，仍然要查詢之後的新一季 */
 export const loadFinancials: Loader<FinancialQuarter> = async (code, startDate) => {
   if (!IS_LOCAL) return { rows: [] }
+  if (isUsCode(code)) {
+    const { fetchUsFinancials } = await loadUsFundamentals()
+    return { rows: (await fetchUsFinancials(code)).filter(({ date }) => date >= startDate) }
+  }
   const history = await loadHistoryFile(code).catch(() => null)
   const saved = history ? savedStatements(history).filter(({ date }) => date >= startDate) : []
   const [income, sheets] = await Promise.all([

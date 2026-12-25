@@ -5,9 +5,14 @@ import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { asRecord } from '../src/lib/json.ts'
+import { createUsData, US_DATA_FOLDER } from './alpha-vantage.ts'
 import { buildSiteData, DATA_FOLDERS } from './build-stock-files.ts'
+import { readKeys } from './env.ts'
+import { createEtfFacts, ETF_FOLDER } from './etf-funds.ts'
 import { CACHE_FOLDER, createFinmindCache, ServiceError } from './finmind-cache.ts'
 import { createUsage, USAGE_FOLDER } from './finmind-usage.ts'
+import { askGemini } from './gemini.ts'
 import { updateOpenData } from './open-data.ts'
 import { BACKUP_FOLDER, readBackup, writeBackup } from './portfolio-backup.ts'
 
@@ -118,7 +123,27 @@ export function localService(): Plugin {
         folder: CACHE_FOLDER,
         usage: createUsage(USAGE_FOLDER, 'site'),
       })
+      const readUsData = createUsData({
+        folder: US_DATA_FOLDER,
+        key: async () => (await readKeys()).alphaVantage,
+      })
+      const etfFacts = createEtfFacts({ folder: ETF_FOLDER })
       const service = createLocalService({
+        // 只回報有沒有設定，不傳出 key
+        'GET /services': async () => {
+          const { gemini, alphaVantage } = await readKeys()
+          return { gemini: gemini !== undefined, usData: alphaVantage !== undefined }
+        },
+        'POST /ask': async (_, request) => {
+          const { gemini, geminiModel } = await readKeys()
+          const { input } = asRecord(await readJson(request))
+          return askGemini(input, { key: gemini, model: geminiModel })
+        },
+        'GET /us': ({ searchParams }) =>
+          readUsData(searchParams.get('function') ?? '', searchParams.get('symbol') ?? ''),
+        'GET /etf': ({ searchParams }) => etfFacts.nav(searchParams.get('code') ?? ''),
+        'GET /etf-details': ({ searchParams }) => etfFacts.details(searchParams.get('code') ?? ''),
+        'GET /etf-table': () => etfFacts.table(),
         'GET /finmind': ({ searchParams }) =>
           readFinmind(
             searchParams.get('dataset') ?? '',

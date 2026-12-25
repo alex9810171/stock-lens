@@ -1,10 +1,11 @@
+import { unitOf } from './markets.ts'
 import type { QuotesFile, UpcomingDividend } from './siteFiles.ts'
 import type { Stock } from './stocks.ts'
 
 /** 除權息預告的每股內容，例如「現金 1.9 元、配股 50 股／張」 */
-export function describeUpcoming({ cash, stock, rights }: UpcomingDividend): string {
+export function describeUpcoming({ code, cash, stock, rights }: UpcomingDividend): string {
   const parts = [
-    cash !== null && `現金 ${Number(cash.toFixed(4))} 元`,
+    cash !== null && `現金 ${Number(cash.toFixed(4))} ${unitOf(code)}`,
     stock !== null && `配股 ${Number((stock * 1000).toFixed(2))} 股／張`,
     rights !== null && '現金增資',
   ].filter((part) => part !== false)

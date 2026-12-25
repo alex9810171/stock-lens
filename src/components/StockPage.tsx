@@ -5,10 +5,12 @@ import { marketLabel } from '../lib/stocks.ts'
 import {
   CompareSection,
   DividendSection,
+  EtfProfileSection,
   FinancialSection,
   MarginSection,
 } from '../lib/localPages.tsx'
 import { routeTo, viewsFor, type ViewId } from '../lib/route.ts'
+import { useServices } from '../lib/services.ts'
 import type { Stock } from '../lib/stocks.ts'
 import { useStock } from '../lib/useStock.ts'
 import { AssistantSlot } from './AssistantSlot.tsx'
@@ -43,11 +45,12 @@ interface Props {
 /** 中間的個股內容和右側的「問 AI」 */
 export function StockPage(props: Props) {
   const { stock, view: requested, from, directory, asking, onCloseAssistant } = props
+  const available = useServices()
   const views = viewsFor(stock)
   // 這檔股票沒有這個分頁時（例如 ETF 沒有月營收），顯示走勢圖
   const view = views.some(({ id }) => id === requested) ? requested : 'overview'
   const sources = useStock(stock, view)
-  const topic = useMemo(() => stockTopic(stock, view), [stock, view])
+  const topic = useMemo(() => stockTopic(stock, view), [stock, view, available])
 
   return (
     <>
@@ -66,10 +69,10 @@ export function StockPage(props: Props) {
           <Suspense fallback={<p className="message">載入中…</p>}>
             {view === 'overview' && <PriceSection stock={stock} sources={sources} />}
             {view === 'valuation' && (
-              <ValuationSection source={sources.valuations} prices={sources.prices} />
+              <ValuationSection stock={stock} source={sources.valuations} prices={sources.prices} />
             )}
             {view === 'revenue' && <RevenueSection source={sources.revenue} />}
-            {view === 'eps' && <EpsSection source={sources.eps} />}
+            {view === 'eps' && <EpsSection stock={stock} source={sources.eps} />}
             {view === 'institutional' && <InstitutionalSection source={sources.institutional} />}
             {view === 'margin' && MarginSection && <MarginSection source={sources.margin} />}
             {view === 'dividends' && DividendSection && (
@@ -80,7 +83,10 @@ export function StockPage(props: Props) {
               />
             )}
             {view === 'financials' && FinancialSection && (
-              <FinancialSection source={sources.financials} />
+              <FinancialSection stock={stock} source={sources.financials} />
+            )}
+            {view === 'profile' && EtfProfileSection && (
+              <EtfProfileSection stock={stock} prices={sources.prices} directory={directory} />
             )}
             {view === 'compare' && CompareSection && (
               <CompareSection stock={stock} directory={directory} />

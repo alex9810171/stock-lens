@@ -36,8 +36,11 @@ export function parseUsPrices(rows: UsPriceRow[]): PriceRecord[] {
   })
 }
 
+/** 波克夏 B 股等不同股別，常見寫法是 BRK.B，FinMind 的清單是 BRK/B，查股價要用 BRK-B */
+const toPriceCode = (code: string) => code.replace('.', '-')
+
 export const fetchUsPrices = async (code: string, startDate: string, request?: RequestRows) =>
-  parseUsPrices(await fetchRows<UsPriceRow>('USStockPrice', code, startDate, request))
+  parseUsPrices(await fetchRows<UsPriceRow>('USStockPrice', toPriceCode(code), startDate, request))
 
 /** USStockInfo 的一筆資料，每次更新都會多一筆 */
 interface UsInfoRow {
@@ -58,6 +61,13 @@ const INDEX_NAMES: Record<string, string> = {
   '^VIX': 'VIX 波動率指數',
 }
 
+/** 來源的名稱沒有寫股別，補上才分得出來 */
+const NAMES: Record<string, string> = {
+  ...INDEX_NAMES,
+  'BRK.A': '波克夏 A 股',
+  'BRK.B': '波克夏 B 股',
+}
+
 /** 每個代號只留最新一筆，略過已經下市的，並使用內建的 ETF 名稱 */
 export function parseUsStocks(rows: UsInfoRow[]): Stock[] {
   const newest = rows.reduce((date, row) => (row.date > date ? row.date : date), '')
@@ -71,14 +81,15 @@ export function parseUsStocks(rows: UsInfoRow[]): Stock[] {
     ({ stock_id: code, date }) => date >= cutoff || code in INDEX_NAMES,
   )
   const stocks = new Map(
-    listed.map((row): [string, Stock] => {
+    listed.map((item): [string, Stock] => {
+      const row = { ...item, stock_id: item.stock_id.replace('/', '.') }
       const isEtf = row.Subsector === 'ETF'
       const hasIndustry = !isEtf && row.Subsector !== '' && row.Subsector !== 'n/a'
       return [
         row.stock_id,
         {
           code: row.stock_id,
-          name: INDEX_NAMES[row.stock_id] ?? shortName(row.stock_name),
+          name: NAMES[row.stock_id] ?? shortName(row.stock_name),
           market: 'us',
           kind: isEtf ? 'etf' : 'stock',
           ...(hasIndustry && { industry: usIndustryName(row.Subsector) }),

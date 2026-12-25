@@ -23,6 +23,10 @@ export const USES_FINMIND = allowsFinmind((import.meta as Meta).env)
 export const SOURCE_NAME = USES_FINMIND ? 'FinMind，以及臺灣證券交易所和證券櫃檯買賣中心開放資料'
   : '臺灣證券交易所和證券櫃檯買賣中心開放資料'
 
+/** 美股 EPS 的說明 */
+export const US_EPS_METHOD =
+  '公司公布的調整後 EPS，通常不含一次性項目，和財報的 EPS 可能不同。季度以結束的月份標示，和公司的會計年度不一定相同'
+
 /** 單季 EPS 的計算方式 */
 export const EPS_METHOD = USES_FINMIND
   ? '第四季沒有單季財報，數值由全年推算'

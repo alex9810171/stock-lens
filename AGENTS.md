@@ -25,7 +25,7 @@
 - 外觀預設跟隨系統的深淺色，可以手動切換。圖表顏色另外挑選，不是直接反相。
 - 定期定額試算只用過去的資料，股利行事曆的全年股利標明是估算，都不做預測。
 - 投資組合存在瀏覽器，本機版另外備份到 `local/backup`，不提交、不上傳。換電腦用匯出、匯入。
-- AI 分析不使用付費 API。「問 AI」只整理問題和數據並複製，由使用者自己的 AI 工具回答。投資組合的數字要先列出來，使用者按下複製才會放到剪貼簿。
+- AI 分析不使用付費 API。本機版設定了 Gemini 的免費 key 時，「問 AI」直接回答；沒有設定、次數用完，以及公開版，則整理問題和數據並複製，由使用者自己的 AI 工具回答。投資組合一律不自動傳給 Gemini，因為免費版的內容會被 Google 用來改進產品。投資組合的數字要先列出來，使用者按下複製才會放到剪貼簿。
 - 只描述事實，不提供買賣建議。
 - 累積的資料放在同一個 repo 的 `data` 分支，`main` 只放程式。
 - 網站公開放在 GitHub Pages。技術是 React + TypeScript + Vite，K 線圖使用 Lightweight Charts。
@@ -71,6 +71,8 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 |---|---|
 | 證交所、櫃買中心開放資料 | 每天累積，本機和公開的網站都使用 |
 | FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料、美股、匯率，以及沒有開放資料的項目。只在本機使用，公開版的開關預設關閉 |
+| 投信投顧公會（`https://www.sitca.org.tw/ROC/Industry`） | 台股 ETF 的淨值、費用率和前十大持股，只在本機使用 |
+| Alpha Vantage（`https://www.alphavantage.co/query`） | 美股財報、EPS、除息預告和美股 ETF 資料，要設定 key，只在本機使用 |
 
 ### 開放資料
 
@@ -117,8 +119,9 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - 興櫃期間沒有開盤價，`open` 填的是前一日均價。`markEmerging` 找出這段期間，畫面上的開盤價顯示「—」。
 - 同一天除權又除息（權息）時只有合計金額，分不出現金和配股，所以不計算殖利率。
 - `USStockPrice` 的 `Close` 已依股票分割調整，`Adj_Close` 另外還原配息，兩者 1 美元以上只有 2 位小數。有新的配息或分割時，過去的數字會整段重算，所以接著更新時要比對重疊的日期，不同就重新下載整段。
+- 不同股別（例如波克夏 B 股）在清單是 `BRK/B`，查股價要用 `BRK-B`。網站一律用 `BRK.B`。
 - 美股沒有配息資料，由收盤價和還原價推算，是近似值。每股 0.02 美元以下的配息分辨不出來。來源可能晚幾天才反映，例如 2026-12-25 時 VYM 和 VT 還沒有 12 月的配息。
-- `USStockInfo` 混有已經下市的代號，只採用最近 30 天更新過的。`BRK.B` 查不到股價。
+- `USStockInfo` 混有已經下市的代號，只採用最近 30 天更新過的。
 - 台股大盤和類股指數在 `TaiwanStockPrice`，代號是 `TAIEX`（1999 年起）、`TPEx`（2005 年起）和 `Semiconductor` 等英文名稱，列在 `src/lib/marketIndexes.ts`。2023 年新增的綠能環保、數位雲端、運動休閒和居家生活沒有歷史資料。
 - 類股指數每檔約有 20 天的價格是錯的，例如 2025-06-11 半導體寫成 1531.87，證交所是 643.65。`parseIndexPrices` 用前後兩天的漲跌核對後略過。大盤指數沒有這個問題。
 - 漲跌家數只算有產業分類的普通股，不含存託憑證，2026-12-24 和證交所公布的家數完全相同。
@@ -139,6 +142,8 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - **不能公開展示**：上市股票的三大法人買賣超。證交所 2026-02-03 [回覆](https://data.gov.tw/suggests/137032)，這是對外販售的資料，沒有授權開放。
 - **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。目前只在本機使用，也不能用它的歷史資料補進 `data` 分支。`history` 資料夾同樣不能提交到 git，也不能放進 `public`，否則會跟著公開版發布。
 - **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
+- **不能用程式抓取**：證交所基本市況報導的 ETF 即時淨值（`mis.twse.com.tw`）。使用條款禁止用自動程式下載，所以只放連結。
+- **只在本機使用**：投信投顧公會的淨值、費用和持股。網站只標示「版權所有」，沒有說明能否再利用，所以不能放進公開版，查詢也要維持很低的次數。
 - **尚未確認**：開始累積之前的歷史資料能否公開展示，要問證交所。沒有取得授權前，公開的網站只有累積的部分。
 - 其他要公開的資料集，上線前要逐一確認授權。查詢方式：`https://data.gov.tw/api/v2/rest/dataset/編號`，`license` 是 1 代表第 1 版。
 - `tests/public-build.test.mjs` 會實際建置公開版，確認沒有美股、投資組合和未授權資料的程式。只在本機版使用的畫面要從 `localPages.tsx` 或 `localOnly.ts` 載入，並把 `import.meta.env.DEV` 直接寫在 `import()` 前面，建置時才會整個移除。
@@ -203,12 +208,31 @@ FinMind 回信同意後，打開開關的步驟：
 | `GET /api/finmind` | 查詢 FinMind 並存檔。只接受 `finmind-cache.ts` 列出的資料種類 |
 | `GET /api/saved` | 已經存檔的代號，用在 ETF 清單 |
 | `GET`、`PUT /api/portfolio` | 讀取和寫入投資組合的本機備份 |
+| `GET /api/services` | 設定了哪些 key。只回答有或沒有，不傳出 key |
+| `POST /api/ask` | 向 Gemini 提問，見 `gemini.ts` |
+| `GET /api/us` | 美股財報、EPS、除息日和 ETF 資料，見 `alpha-vantage.ts` |
+| `GET /api/etf`、`/api/etf-details`、`/api/etf-table` | 台股 ETF 的淨值、費用和持股，見 `etf-funds.ts` |
 
 - 只接受這台電腦、同一個網站發出的連線。用手機連線時會被拒絕，原因和做法見下面的「在手機上使用」。
 - 每日資料已經有應有的最後一天時，不會再查詢。
 - 改了 `scripts` 或它用到的 `src/lib` 檔案，開發伺服器會自動重新啟動。
 
-`local` 資料夾只存在這台電腦，不提交：`finmind`（查詢結果）、`usage`（查詢次數）、`data`（開放資料）、`backup`（投資組合備份）。`finmind`、`usage` 和 `data` 可以刪除，會重新下載；`backup` 不要刪。
+`local` 資料夾只存在這台電腦，不提交：`finmind`（查詢結果）、`usage`（查詢次數）、`data`（開放資料）、`etf`（公會資料）、`alphavantage`（美股資料和查詢次數）、`backup`（投資組合備份）。除了 `backup` 都可以刪除，會重新下載；`backup` 不要刪。
+
+### API key
+
+放在專案資料夾的 `.env`，格式見 `.env.example`。這個檔案不提交，key 由 `scripts/env.ts` 讀取，只在本機資料服務使用，網頁讀不到。改好後重新整理網頁就會生效。
+
+- **Gemini**（`GEMINI_API_KEY`）：用 Interactions API，`store: false` 不把對話存在 Google。先用 `gemini-helium`，次數用完時改用 `gemini-3.5-flash-lite`。
+- **Alpha Vantage**（`ALPHA_VANTAGE_KEY`）：免費方案每天 25 次、每秒 1 次。沒有設定時，美股不顯示本益比、每股盈餘、財報和 ETF 資料的分頁。`OVERVIEW` 是付費項目，不要使用。
+
+### 台股 ETF 的公會資料
+
+- 查詢頁是 ASP.NET 表單，要先打開頁面取得隱藏欄位再送出，格式見 `etf-funds.ts`。一次回傳所有基金，所以同一天或同一個月只查一次。
+- `IN2106` 每日淨值，附有 ETF 代號和基金統編。投資國外的 ETF 晚一天公布。
+- `IN2211` 費用率。選「全年」時，第一次送出只會切換年份，要用回傳的頁面再送一次，才是全年合計。
+- `IN2629` 每月前十大持股。只有基金名稱，用去掉警語的名稱對應到 `IN2106`。
+- 投資國外的 ETF 不計算折溢價：台股收盤時當天的美股還沒開盤，直接相比會把之後的漲跌當成折溢價。
 
 ### 在手機上使用
 
@@ -239,7 +263,8 @@ FinMind 回信同意後，打開開關的步驟：
 | `src/lib/portfolio*.ts`、`fees.ts`、`tradeCsv.ts` | 損益和 XIRR、市值走勢、補登建議、占比分析、手續費和稅、CSV 匯入 |
 | `src/lib/recurring.ts`、`dividendPlan.ts` | 定期定額試算、全年股利估算 |
 | `src/lib/storage.ts`、`settings.ts`、`watchlists.ts`、`portfolioStore.ts` | 存在瀏覽器的設定和資料 |
-| `src/lib/aiTopics.ts`、`aiPrompt.ts`、`questions.ts` | 「問 AI」的內容、文字和建議問題 |
+| `src/lib/aiTopics.ts`、`aiPrompt.ts`、`questions.ts`、`askAi.ts` | 「問 AI」的內容、文字、建議問題，以及向 Gemini 提問 |
+| `src/lib/usFundamentals.ts`、`etfFacts.ts`、`services.ts` | 美股財報和 ETF 資料的格式，以及設定了哪些 key |
 | `.github/workflows` | `update-data.yml` 每天更新資料，`deploy.yml` 建置並發布網站 |
 | `scripts` | 在電腦或 GitHub Actions 上執行的程式，不會進到網頁。`open-data.ts` 是要下載哪些開放資料，`parse-*.ts` 是欄位格式，`store.ts` 是存檔規則 |
 | `tests` | 測試 |
@@ -258,7 +283,7 @@ FinMind 回信同意後，打開開關的步驟：
 
 ## AI 分析
 
-1. 第一版（已完成）：「問 AI」欄，把股票、ETF 比較或投資組合的數據和提問整理好，由訪客貼到自己的 AI 工具。第一個問題會附上數據，追問時預設只複製問題。某一項資料載入失敗時，會在文字裡寫明，請 AI 不要推測。
+1. 第一版（已完成）：「問 AI」欄，把股票、ETF 比較或投資組合的數據和提問整理好，由訪客貼到自己的 AI 工具。本機版設定 key 後由 Gemini 直接回答，每次提問都附上數據和最近三次問答。第一個問題會附上數據，追問時預設只複製問題。某一項資料載入失敗時，會在文字裡寫明，請 AI 不要推測。
 2. 之後：由 GitHub Actions 每天產生一次分析，把結果存成靜態檔。使用 Gemini 免費額度，或 Claude Max、Ultra、Team 方案附的每月 API 額度。
 
 原則：

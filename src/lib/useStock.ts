@@ -52,7 +52,7 @@ export function useStock(stock: Stock, view: ViewId) {
       code,
       HISTORY_MONTHS.valuations,
       isOpened('valuation'),
-      has('valuation'),
+      has('valuation') && (isTw || isOpened('valuation')),
     ),
     revenue: useStockData(
       loadRevenue,
@@ -62,7 +62,8 @@ export function useStock(stock: Stock, view: ViewId) {
       has('revenue'),
     ),
     // 走勢圖下方的近四季 EPS 需要完整的季度，累積的資料還不夠
-    eps: useStockData(loadEps, code, HISTORY_MONTHS.eps, true, has('eps')),
+    // 美股每天只能查 25 次，點開才查詢
+    eps: useStockData(loadEps, code, HISTORY_MONTHS.eps, true, has('eps') && (isTw || isOpened('eps'))),
     institutional: useStockData(
       loadInstitutional,
       code,

@@ -1,6 +1,7 @@
 // 股利行事曆：即將除權息的日期，以及依最近一年配息估算的全年股利
 import { monthsBefore } from './dates.ts'
 import { dividendsBetween, type DividendRecord } from './dividends.ts'
+import { isUsCode } from './markets.ts'
 import { inCurrentShares } from './performance.ts'
 import type { DailyPrice } from './prices.ts'
 import type { UpcomingDividend } from './siteFiles.ts'
@@ -61,7 +62,7 @@ export function estimateAnnual(source: DividendSource): AnnualEstimate | null {
 
 export interface UpcomingItem extends UpcomingDividend {
   shares: number
-  /** 預估可以領到的現金（元），金額還沒公告或沒有持股時是 null */
+  /** 預估可以領到的現金（原幣別），金額還沒公告或沒有持股時是 null */
   amount: number | null
 }
 
@@ -75,7 +76,9 @@ export function upcomingFor(
     .filter(({ code, date }) => shares.has(code) && date >= today)
     .map((item) => {
       const owned = shares.get(item.code)!
-      const amount = item.cash !== null && owned > 0 ? Math.floor(item.cash * owned + 1e-6) : null
+      const total = item.cash !== null && owned > 0 ? item.cash * owned : null
+      // 台股現金股利發放到元，不足 1 元捨去
+      const amount = total === null || isUsCode(item.code) ? total : Math.floor(total + 1e-6)
       return { ...item, shares: owned, amount }
     })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))

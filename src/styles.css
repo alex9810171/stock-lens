@@ -1413,6 +1413,52 @@ thead th {
   height: 14px;
 }
 
+/* 投資組合占比 */
+.shares {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.shares li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 11.5em;
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.shares li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shares b {
+  font-weight: 500;
+}
+
+.shares li > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-bar {
+  height: 10px;
+  background: var(--soft);
+  border-radius: 0 4px 4px 0;
+}
+
+.share-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+  border-radius: 0 4px 4px 0;
+}
+
 /* 上下排列的 K 線圖 */
 .stacked-charts {
   display: grid;
@@ -1658,6 +1704,12 @@ thead th {
   left: auto;
   background: var(--chart-down);
   border-radius: 3px 0 0 3px;
+}
+
+.sector-bar.wide {
+  display: inline-block;
+  width: 130px;
+  vertical-align: middle;
 }
 
 .home-rows {
@@ -2054,6 +2106,17 @@ thead th {
 
   .cards {
     grid-template-columns: 1fr 1fr;
+  }
+
+  /* 名稱和數字一行，長條在下面 */
+  .shares li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .share-bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 
   .choices button {

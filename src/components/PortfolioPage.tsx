@@ -37,6 +37,7 @@ import { Assistant } from './Assistant.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
+import { PortfolioAnalysis } from './PortfolioAnalysis.tsx'
 import { PortfolioMenu } from './PortfolioMenu.tsx'
 import { Readout } from './Readout.tsx'
 import { Stats } from './Stats.tsx'
@@ -69,7 +70,7 @@ export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }
   const { benchmark, portfolioCurrency } = useStore(settings)
   const summary = usePortfolio(portfolio, [benchmark])
   const [editing, setEditing] = useState<Editing>(undefined)
-  const [tab, setTab] = useState<'holdings' | 'trades'>('holdings')
+  const [tab, setTab] = useState<'holdings' | 'analysis' | 'trades'>('holdings')
   const { total, rates, holdings } = summary
   const isEmpty = portfolio.trades.length === 0
   const inTwd = portfolioCurrency === 'twd'
@@ -133,6 +134,7 @@ export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }
                     label="下方的表格"
                     options={[
                       { value: 'holdings', label: '持股' },
+                      { value: 'analysis', label: '分析' },
                       { value: 'trades', label: `交易紀錄（${portfolio.trades.length}）` },
                     ]}
                     value={tab}
@@ -150,6 +152,8 @@ export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }
                 </div>
                 {tab === 'holdings' ? (
                   <Holdings summary={summary} directory={directory} inTwd={inTwd} />
+                ) : tab === 'analysis' ? (
+                  <PortfolioAnalysis summary={summary} directory={directory} />
                 ) : (
                   <Trades portfolio={portfolio} directory={directory} onEdit={setEditing} />
                 )}

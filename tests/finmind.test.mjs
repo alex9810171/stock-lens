@@ -167,7 +167,7 @@ test('美股清單只留還在交易的，指數和 ETF 使用好讀的名稱', 
     name: 'Apple Inc.',
     market: 'us',
     kind: 'stock',
-    industry: 'Computer Manufacturing',
+    industry: '電腦及週邊設備',
   })
   assert.equal(find('GOOGL').name, 'Alphabet Inc. Class A')
   assert.deepEqual([find('VOO').name, find('VOO').kind], ['Vanguard S&P 500', 'etf'])

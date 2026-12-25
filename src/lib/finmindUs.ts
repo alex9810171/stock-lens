@@ -1,5 +1,6 @@
 // FinMind 的美股資料。只在本機版使用，公開版不能顯示。
 import { daysBefore } from './dates.ts'
+import { usIndustryName } from './industries.ts'
 import { fetchRows, type RequestRows } from './finmind.ts'
 import type { PriceRecord } from './prices.ts'
 import type { Stock } from './stocks.ts'
@@ -80,7 +81,7 @@ export function parseUsStocks(rows: UsInfoRow[]): Stock[] {
           name: INDEX_NAMES[row.stock_id] ?? shortName(row.stock_name),
           market: 'us',
           kind: isEtf ? 'etf' : 'stock',
-          ...(hasIndustry && { industry: row.Subsector }),
+          ...(hasIndustry && { industry: usIndustryName(row.Subsector) }),
         },
       ]
     }),

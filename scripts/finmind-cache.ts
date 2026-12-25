@@ -3,6 +3,7 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { MARKET_INDEXES, SECTOR_CODES } from '../src/lib/marketIndexes.ts'
 import type { Usage } from './finmind-usage.ts'
 import { writeSafely } from './store.ts'
 
@@ -42,6 +43,12 @@ export const RULES: Record<string, Rule> = {
   USStockPrice: { daily: { timeZone: NEW_YORK, hour: 21 }, hours: 3, start: '1980-01-01' },
   USStockInfo: { hours: 24 * 7, wholeMarket: true },
 }
+
+/** 台股大盤和類股指數的代號有小寫字母，而且比較長 */
+const INDEX_CODES = new Set([
+  ...MARKET_INDEXES.flatMap(({ code, market }) => (market ? code : [])),
+  ...Object.values(SECTOR_CODES),
+])
 
 type Row = Record<string, unknown> & { date: string }
 
@@ -191,7 +198,8 @@ export function createFinmindCache({ folder, usage, fetch = globalThis.fetch, no
   return async function read(dataset: string, id: string, startDate: string): Promise<CachedRows> {
     const rule = RULES[dataset]
     if (!rule) throw new ServiceError(400, `不支援的資料種類：${dataset}`)
-    if (rule.wholeMarket ? id !== '' : !/^[\^A-Z0-9][A-Z0-9.\-]{0,14}$/.test(id)) {
+    const isIndex = dataset === 'TaiwanStockPrice' && INDEX_CODES.has(id)
+    if (rule.wholeMarket ? id !== '' : !isIndex && !/^[\^A-Z0-9][A-Z0-9.\-]{0,14}$/.test(id)) {
       throw new ServiceError(400, `代號格式不正確：${id}`)
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new ServiceError(400, '日期格式不正確')

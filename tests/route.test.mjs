@@ -5,7 +5,15 @@ import {
   PORTFOLIO_SUGGESTIONS,
   suggestionsFor,
 } from '../src/lib/questions.ts'
-import { modeOf, parseRoute, routeTo, viewsFor } from '../src/lib/route.ts'
+import {
+  isDetail,
+  modeOf,
+  parseRoute,
+  routeTo,
+  routeToRanking,
+  routeToSector,
+  viewsFor,
+} from '../src/lib/route.ts'
 
 const local = (hash) => parseRoute(hash, true)
 const stock = (code, view = 'overview') => ({ page: 'stock', code, view })
@@ -33,6 +41,29 @@ test('記得從哪個畫面點進來，左側維持原本的清單', () => {
   assert.equal(modeOf(local('#AAPL')), 'us')
   assert.equal(modeOf(local('#/portfolio')), 'portfolio')
   assert.deepEqual(local(routeTo('^GSPC')), stock('^GSPC'))
+})
+
+test('首頁各區塊的詳細內容有自己的網址，不認得的部分使用預設值', () => {
+  assert.deepEqual(local('#/index/twse'), { page: 'index', id: 'twse' })
+  assert.deepEqual(local('#/index/unknown'), { page: 'home' })
+  assert.deepEqual(local(routeToRanking('down')), { page: 'ranking', id: 'down', market: 'all' })
+  assert.deepEqual(local(routeToRanking('amount', 'tpex')), { page: 'ranking', id: 'amount', market: 'tpex' })
+  assert.deepEqual(local('#/ranking/x?market=us'), { page: 'ranking', id: 'up', market: 'all' })
+  assert.deepEqual(local('#/sectors'), { page: 'sectors', name: null })
+  assert.deepEqual(local(routeToSector('半導體')), { page: 'sectors', name: '半導體' })
+  assert.deepEqual(local('#/sectors/%E0%A4%A'), { page: 'sectors', name: null })
+  assert.deepEqual(local('#/upcoming'), { page: 'upcoming' })
+  assert.deepEqual(local('#/watchlist/us'), { page: 'watchlist', market: 'us' })
+  assert.equal(modeOf(local('#/watchlist/us')), 'us')
+  assert.equal(modeOf(local('#/sectors')), 'home')
+  assert.ok(isDetail(local('#/upcoming')) && !isDetail(local('')) && !isDetail(local('#2330')))
+})
+
+test('公開版可以打開台股的詳細內容，美股指數和匯率不行', () => {
+  assert.deepEqual(parseRoute('#/index/tpex', false), { page: 'index', id: 'tpex' })
+  assert.deepEqual(parseRoute('#/index/sp500', false), { page: 'home' })
+  assert.deepEqual(parseRoute('#/index/usdtwd', false), { page: 'home' })
+  assert.deepEqual(parseRoute('#/watchlist/us', false), { page: 'watchlist', market: 'tw' })
 })
 
 test('公開版的網址不能打開美股、ETF 表現和投資組合', () => {

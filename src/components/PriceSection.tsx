@@ -12,7 +12,7 @@ import {
   formatVolume,
 } from '../lib/format.ts'
 import { trailingEps } from '../lib/fundamentals.ts'
-import { HISTORY_MONTHS } from '../lib/history.ts'
+import { PRICE_RANGES } from '../lib/history.ts'
 import { bollinger, macd, rsi, stochastic } from '../lib/indicators.ts'
 import { lotSizeOf, unitOf } from '../lib/markets.ts'
 import { inCurrentShares, maxDrawdown, periodStart, returnSince } from '../lib/performance.ts'
@@ -47,16 +47,6 @@ import { ToggleButton } from './ToggleButton.tsx'
 const PriceChart = lazy(() =>
   import('./PriceChart.tsx').then((module) => ({ default: module.PriceChart })),
 )
-
-const RANGES = [
-  { label: '1月', value: 1 },
-  { label: '3月', value: 3 },
-  { label: '6月', value: 6 },
-  { label: '1年', value: 12 },
-  { label: '3年', value: 36 },
-  { label: '10年', value: 120 },
-  { label: '全部', value: HISTORY_MONTHS.prices },
-]
 
 const INDICATOR_LABELS: Record<IndicatorId, string> = {
   kd: 'KD（9, 3, 3）',
@@ -199,7 +189,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
       lead={
         <ChoiceButtons
           label="顯示範圍"
-          options={RANGES}
+          options={PRICE_RANGES}
           value={months}
           onChange={(value) => updateSettings({ months: value })}
         />

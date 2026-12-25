@@ -13,7 +13,11 @@ export function HomePortfolios() {
   return (
     <>
       <div className="card-head">
-        <h2>我的投資組合</h2>
+        <h2 className="card-title">
+          <a href="#/portfolio">
+            我的投資組合<span aria-hidden="true"> ›</span>
+          </a>
+        </h2>
         <span className="muted">台幣合計</span>
       </div>
       <div className="home-rows">

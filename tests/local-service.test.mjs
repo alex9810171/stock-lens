@@ -49,6 +49,9 @@ test('只查詢允許的資料種類和格式正確的代號', async () => {
   await assert.rejects(read('TaiwanStockNews', '2330', '2026-01-01'), /不支援/)
   await assert.rejects(read('TaiwanStockPrice', '../secret', '2026-01-01'), /代號格式/)
   await assert.rejects(read('TaiwanStockPrice', '', '2026-01-01'), /代號格式/)
+  // 大盤和類股指數的代號有小寫字母，只允許清單裡的
+  await assert.rejects(read('TaiwanStockPrice', 'Unknown', '2026-01-01'), /代號格式/)
+  await assert.rejects(read('TaiwanStockPER', 'TPEx', '2026-01-01'), /代號格式/)
   await assert.rejects(read('TaiwanStockPrice', '2330', 'yesterday'), /日期格式/)
   assert.equal(sent.length, 0)
 })

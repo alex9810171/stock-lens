@@ -104,6 +104,39 @@ export const parsePrices = (rows: PriceRow[]): PriceRecord[] =>
 export const fetchPrices = async (code: string, startDate: string, request?: RequestRows) =>
   parsePrices(await fetchRows<PriceRow>('TaiwanStockPrice', code, startDate, request))
 
+/** 大盤和類股指數也在 TaiwanStockPrice，另外有成交金額 */
+interface IndexRow extends PriceRow {
+  Trading_money: number
+}
+
+/** 指數一天最多漲跌 10%，超過就是資料有誤 */
+const INDEX_LIMIT = 0.105
+
+/**
+ * 類股指數有少數幾天的價格是錯的，例如 2025-06-11 半導體寫成 1531.87，證交所是 643.65。
+ * 前後兩天的漲跌都和這一天的收盤對不上，就略過這一天。
+ * 指數的 volume 放成交金額，因為各檔股價差很多，股數加起來沒有意義。
+ */
+export function parseIndexPrices(rows: IndexRow[]): PriceRecord[] {
+  const agrees = (before: IndexRow | undefined, after: IndexRow | undefined) =>
+    before !== undefined &&
+    after !== undefined &&
+    Math.abs(after.close - after.spread - before.close) <= 0.02
+  let last: IndexRow | undefined
+  const kept = rows.filter((row, index) => {
+    const isLast = index === rows.length - 1
+    const isClose = !last || Math.abs(row.close / last.close - 1) < INDEX_LIMIT
+    // 最新一天還沒有隔天可以核對，只看幅度是否合理
+    const isValid = agrees(rows[index - 1], row) || agrees(row, rows[index + 1]) || (isLast && isClose)
+    if (isValid) last = row
+    return isValid
+  })
+  return parsePrices(kept).map((price, index) => ({ ...price, volume: kept[index]!.Trading_money }))
+}
+
+export const fetchIndexPrices = async (code: string, startDate: string, request?: RequestRows) =>
+  parseIndexPrices(await fetchRows<IndexRow>('TaiwanStockPrice', code, startDate, request))
+
 /** TaiwanStockPER 的一筆資料 */
 interface ValuationRow {
   date: string

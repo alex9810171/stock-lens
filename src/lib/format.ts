@@ -47,6 +47,16 @@ export const formatSignedAmount = (value: number) => {
 /** 加上正負號、固定兩位小數，用在美元損益 */
 export const formatSigned = (value: number) => `${signOf(value)}${decimal.format(Math.abs(value))}`
 
+/** 指數和匯率的漲跌，例如「+768.89（+2.06%）」 */
+export const formatMove = (change: number | null, percent: number | null, digits = 2) =>
+  change === null || percent === null
+    ? '—'
+    : `${signOf(change)}${formatDigits(Math.abs(change), digits)}（${formatGrowth(percent)}）`
+
+/** 指數兩位小數，匯率三位 */
+export const formatDigits = (value: number, digits: number) =>
+  digits === 2 ? formatPrice(value) : value.toFixed(digits)
+
 /** 股數，零股最多顯示 4 位小數 */
 export const formatShares = (shares: number) => fractional.format(shares)
 

@@ -15,3 +15,14 @@ export const HISTORY_MONTHS = {
   // 表格 8 季，多抓一年半才能計算近四季和平均權益
   statements: 12 * 2 + 18 + 6,
 }
+
+/** 走勢圖可以選的範圍，單位是月 */
+export const PRICE_RANGES = [
+  { label: '1月', value: 1 },
+  { label: '3月', value: 3 },
+  { label: '6月', value: 6 },
+  { label: '1年', value: 12 },
+  { label: '3年', value: 36 },
+  { label: '10年', value: 120 },
+  { label: '全部', value: HISTORY_MONTHS.prices },
+]

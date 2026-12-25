@@ -1,17 +1,19 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import { monthsBefore, todayInTaipei } from '../lib/dates.ts'
 import {
   directionOf,
   formatAxisCount,
+  formatDigits,
   formatGrowth,
   formatMoney,
+  formatMove,
   formatPrice,
-  formatSigned,
 } from '../lib/format.ts'
 import { HomePortfolios } from '../lib/localPages.tsx'
 import { loadPrices } from '../lib/market.ts'
 import {
+  latestStocks,
   loadMarketFile,
   RANKINGS,
   rankStocks,
@@ -20,37 +22,30 @@ import {
   type IndexSummary,
   type RankingId,
 } from '../lib/marketFile.ts'
+import { MARKET_INDEXES, type MarketIndex } from '../lib/marketIndexes.ts'
 import { loadQuotesFile, useQuotes } from '../lib/quotes.ts'
-import { routeTo } from '../lib/route.ts'
-import type { MarketFile, QuotesFile } from '../lib/siteFiles.ts'
+import { routeTo, routeToRanking, routeToSector } from '../lib/route.ts'
+import type { IndexCells, MarketFile, QuotesFile } from '../lib/siteFiles.ts'
 import { IS_LOCAL } from '../lib/source.ts'
 import { marketLabel } from '../lib/stocks.ts'
 import { useStore } from '../lib/storage.ts'
-import { describeUpcoming } from '../lib/upcoming.ts'
+import { describeUpcoming, listUpcoming } from '../lib/upcoming.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useRates } from '../lib/useRates.ts'
+import { useKeptScroll } from '../lib/useScroll.ts'
 import { activeList, watchlists } from '../lib/watchlists.ts'
+import { ChangeBar } from './ChangeBar.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
+import { StockLink } from './QuoteTable.tsx'
 import { StockRow } from './StockRow.tsx'
 
 /** 市場首頁 */
 export function HomePage({ directory }: { directory: Directory }) {
-  const [market, setMarket] = useState<MarketFile | null>(null)
-  const [quotes, setQuotes] = useState<QuotesFile | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-
-  useEffect(() => {
-    let current = true
-    loadMarketFile()
-      .then((file) => current && setMarket(file))
-      .catch((error: unknown) => current && setProblem(error instanceof Error ? error.message : '載入失敗。'))
-    loadQuotesFile()
-      .then((file) => current && setQuotes(file))
-      .catch(() => undefined)
-    return () => {
-      current = false
-    }
-  }, [])
+  const { data: market, problem } = useLoaded(loadMarketFile)
+  const { data: quotes } = useLoaded(loadQuotesFile)
+  const view = useRef<HTMLDivElement>(null)
+  useKeptScroll(view, market !== null && quotes !== null)
 
   return (
     <main className="stage">
@@ -68,7 +63,7 @@ export function HomePage({ directory }: { directory: Directory }) {
           )}
         </div>
       </div>
-      <div className="view home">
+      <div className="view home" ref={view}>
         {problem && <p className="notice">{problem}</p>}
         <Indexes market={market} />
         <div className="home-columns">
@@ -82,34 +77,42 @@ export function HomePage({ directory }: { directory: Directory }) {
   )
 }
 
-const US_INDEXES = [
-  { code: '^GSPC', name: 'S&P 500' },
-  { code: '^IXIC', name: '那斯達克' },
-]
+/** 區塊的標題，點了看完整內容 */
+const CardTitle = ({ href, children }: { href: string; children: ReactNode }) => (
+  <h2 className="card-title">
+    <a href={href}>
+      {children}
+      <span aria-hidden="true"> ›</span>
+    </a>
+  </h2>
+)
 
 /** 走勢縮圖和指數卡片只看最近一個月 */
 const SPARK_DAYS = 22
 
 function Indexes({ market }: { market: MarketFile | null }) {
-  const tw = useMemo(
-    () => [
-      { name: '加權指數', summary: market && summarizeIndex(toCloses(market.twse).slice(-SPARK_DAYS)) },
-      { name: '櫃買指數', summary: market && summarizeIndex(toCloses(market.tpex).slice(-SPARK_DAYS)) },
-    ],
-    [market],
-  )
   return (
     <div className="cards">
-      {tw.map(({ name, summary }) => (
-        <IndexCard key={name} name={name} summary={summary} loading={market === null} />
-      ))}
-      {IS_LOCAL && US_INDEXES.map((item) => <UsIndexCard key={item.code} {...item} />)}
-      {IS_LOCAL && <RateCard />}
+      {MARKET_INDEXES.map((index) => {
+        if (index.market) return <TwIndexCard key={index.id} index={index} rows={market?.[index.market]} />
+        if (!IS_LOCAL) return null
+        return index.id === 'usdtwd' ? (
+          <RateCard key={index.id} index={index} />
+        ) : (
+          <UsIndexCard key={index.id} index={index} />
+        )
+      })}
     </div>
   )
 }
 
-function UsIndexCard({ code, name }: { code: string; name: string }) {
+function TwIndexCard({ index, rows }: { index: MarketIndex; rows: IndexCells[] | undefined }) {
+  const summary = useMemo(() => rows && summarizeIndex(toCloses(rows).slice(-SPARK_DAYS)), [rows])
+  return <IndexCard index={index} summary={summary} />
+}
+
+function UsIndexCard({ index }: { index: MarketIndex }) {
+  const { code } = index
   const [summary, setSummary] = useState<IndexSummary | null | undefined>(undefined)
   useEffect(() => {
     let current = true
@@ -120,47 +123,44 @@ function UsIndexCard({ code, name }: { code: string; name: string }) {
       current = false
     }
   }, [code])
-  return <IndexCard name={name} summary={summary ?? null} loading={summary === undefined} />
+  return <IndexCard index={index} summary={summary} />
 }
 
-function RateCard() {
+function RateCard({ index }: { index: MarketIndex }) {
   const { points, loading } = useRates(true)
   const summary = useMemo(
     () => summarizeIndex(points.slice(-SPARK_DAYS).map(({ date, rate }) => ({ date, close: rate }))),
     [points],
   )
-  return <IndexCard name="美元／台幣" summary={summary} loading={loading} digits={3} />
+  return <IndexCard index={index} summary={loading ? undefined : summary} />
 }
 
-function IndexCard({ name, summary, loading, digits = 2 }: {
-  name: string
-  summary: IndexSummary | null
-  loading: boolean
-  digits?: number
+/** summary 載入中是 undefined，沒有資料是 null */
+function IndexCard({ index: { id, name, digits }, summary }: {
+  index: MarketIndex
+  summary: IndexSummary | null | undefined
 }) {
   return (
-    <section className="card index-card" aria-label={name}>
-      <h2>{name}</h2>
+    <a className="card index-card" href={`#/index/${id}`}>
+      <h2>
+        {name}
+        <span aria-hidden="true"> ›</span>
+      </h2>
       {summary ? (
         <>
-          <strong>{digits === 2 ? formatPrice(summary.close) : summary.close.toFixed(digits)}</strong>
+          <strong>{formatDigits(summary.close, digits)}</strong>
           <span className={directionOf(summary.change)}>
-            {summary.change === null
-              ? '—'
-              : `${digits === 2 ? formatSigned(summary.change) : formatSignedDigits(summary.change, digits)}（${formatGrowth(summary.percent)}）`}
+            {formatMove(summary.change, summary.percent, digits)}
           </span>
           <Sparkline values={summary.closes} />
           <span className="muted">{summary.date}</span>
         </>
       ) : (
-        <p className="muted">{loading ? '載入中…' : '目前沒有資料'}</p>
+        <span className="muted">{summary === undefined ? '載入中…' : '目前沒有資料'}</span>
       )}
-    </section>
+    </a>
   )
 }
-
-const formatSignedDigits = (value: number, digits: number) =>
-  `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(digits)}`
 
 /** 小走勢圖，只看形狀，數字在旁邊 */
 function Sparkline({ values }: { values: number[] }) {
@@ -177,16 +177,17 @@ function Sparkline({ values }: { values: number[] }) {
   )
 }
 
+/** 首頁只列前幾名，完整的排行另外打開 */
+const RANKING_LIMIT = 10
+
 function Rankings({ quotes, directory }: { quotes: QuotesFile | null; directory: Directory }) {
   const [id, setId] = useState<RankingId>('up')
-  const ranking = useMemo(
-    () => (quotes ? rankStocks(quotes, directory.find, id) : null),
-    [quotes, directory, id],
-  )
+  const day = useMemo(() => (quotes ? latestStocks(quotes, directory.find) : null), [quotes, directory])
+  const rows = useMemo(() => rankStocks(day?.rows ?? [], id), [day, id])
   return (
     <section className="card" aria-label="台股排行">
       <div className="card-head">
-        <h2>台股排行</h2>
+        <CardTitle href={routeToRanking(id)}>台股排行</CardTitle>
         <ChoiceButtons
           label="排行種類"
           options={RANKINGS.map(({ id: value, label }) => ({ value, label }))}
@@ -194,20 +195,17 @@ function Rankings({ quotes, directory }: { quotes: QuotesFile | null; directory:
           onChange={setId}
         />
       </div>
-      {!ranking || ranking.rows.length === 0 ? (
-        <p className="muted">{ranking ? '目前沒有資料' : '載入中…'}</p>
+      {!day || rows.length === 0 ? (
+        <p className="muted">{day ? '目前沒有資料' : '載入中…'}</p>
       ) : (
         <>
           <DataTable
             flow
             headings={['股票', '收盤', '漲跌幅', id === 'volume' ? '成交量' : '成交金額']}
-            rows={ranking.rows.map(({ stock, close, percent, volume, amount }) => ({
+            rows={rows.slice(0, RANKING_LIMIT).map(({ stock, close, percent, volume, amount }) => ({
               key: stock.code,
               cells: [
-                <>
-                  <a href={routeTo(stock.code)}>{stock.name}</a>{' '}
-                  <span className="muted">{stock.code}</span>
-                </>,
+                <StockLink stock={stock} />,
                 formatPrice(close),
                 <span className={directionOf(percent)}>{formatGrowth(percent)}</span>,
                 id === 'volume' ? `${formatAxisCount(volume / 1000)}張` : formatMoney(amount),
@@ -215,8 +213,9 @@ function Rankings({ quotes, directory }: { quotes: QuotesFile | null; directory:
             }))}
           />
           <p className="muted note">
-            {ranking.date} 收盤，包含上市和上櫃。
-            {(id === 'up' || id === 'down') && '只看個股，成交金額未滿 1,000 萬元的不列入。'}
+            {day.date} 收盤，包含上市和上櫃。
+            {(id === 'up' || id === 'down') && '只看個股，成交金額未滿 1,000 萬元的不列入。'}{' '}
+            <a href={routeToRanking(id)}>看全部 {rows.length} 檔</a>
           </p>
         </>
       )}
@@ -234,7 +233,7 @@ function Sectors({ market }: { market: MarketFile | null }) {
   return (
     <section className="card" aria-label="類股漲跌">
       <div className="card-head">
-        <h2>上市類股漲跌</h2>
+        <CardTitle href="#/sectors">上市類股漲跌</CardTitle>
       </div>
       {rows.length === 0 ? (
         <p className="muted">{market ? '目前沒有資料' : '載入中…'}</p>
@@ -243,18 +242,17 @@ function Sectors({ market }: { market: MarketFile | null }) {
           <ul className="sectors" tabIndex={0} aria-label="各類股漲跌幅，由高到低">
             {rows.map(({ name, percent }) => (
               <li key={name}>
-                <span>{name}</span>
-                <span className="sector-bar">
-                  <span
-                    className={percent < 0 ? 'negative' : ''}
-                    style={{ width: `${(Math.abs(percent) / largest) * 50}%` }}
-                  />
-                </span>
-                <span className={directionOf(percent)}>{formatGrowth(percent)}</span>
+                <a href={routeToSector(name)}>
+                  <span>{name}</span>
+                  <ChangeBar value={percent} largest={largest} />
+                  <span className={directionOf(percent)}>{formatGrowth(percent)}</span>
+                </a>
               </li>
             ))}
           </ul>
-          <p className="muted note">{sectors!.date} 證交所類股指數</p>
+          <p className="muted note">
+            {sectors!.date} 證交所類股指數，點類股看個股。 <a href="#/sectors">看家數和成交金額</a>
+          </p>
         </>
       )}
     </section>
@@ -265,12 +263,11 @@ const UPCOMING_LIMIT = 40
 
 function Upcoming({ market, directory }: { market: MarketFile | null; directory: Directory }) {
   const today = todayInTaipei()
-  // 名單包含已經除權息的，只列今天以後，而且網站查得到的股票
-  const rows = (market?.upcoming ?? []).filter(({ date, code }) => date >= today && directory.find(code))
+  const rows = listUpcoming(market?.upcoming ?? [], {}, directory.find, today)
   return (
     <section className="card" aria-label="即將除權息">
       <div className="card-head">
-        <h2>即將除權息</h2>
+        <CardTitle href="#/upcoming">即將除權息</CardTitle>
         {IS_LOCAL && (
           <a className="link" href="#/dividends">
             我的股利行事曆
@@ -286,9 +283,7 @@ function Upcoming({ market, directory }: { market: MarketFile | null; directory:
             rows={rows.slice(0, UPCOMING_LIMIT).map((item) => ({
               key: `${item.code}${item.date}`,
               cells: [
-                <>
-                  <a href={routeTo(item.code)}>{item.name}</a> <span className="muted">{item.code}</span>
-                </>,
+                <StockLink stock={item.info} />,
                 item.date.slice(5).replace('-', '/'),
                 `除${item.kind}`,
                 describeUpcoming(item),
@@ -296,8 +291,7 @@ function Upcoming({ market, directory }: { market: MarketFile | null; directory:
             }))}
           />
           <p className="muted note">
-            證交所和櫃買中心公告
-            {rows.length > UPCOMING_LIMIT && `，共 ${rows.length} 筆，只列出最近的 ${UPCOMING_LIMIT} 筆`}
+            證交所和櫃買中心公告。 <a href="#/upcoming">看全部 {rows.length} 筆和占股價的比例</a>
           </p>
         </>
       )}
@@ -322,7 +316,7 @@ function Mine({ directory }: { directory: Directory }) {
         </Suspense>
       )}
       <div className="card-head">
-        <h2>我的自選股</h2>
+        <CardTitle href="#/watchlist">我的自選股</CardTitle>
       </div>
       {codes.length === 0 && <p className="muted">還沒有自選股。打開一檔股票，按星星就會加入。</p>}
       <div className="home-rows">

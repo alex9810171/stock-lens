@@ -7,6 +7,7 @@ import {
   buildQuotes,
   buildStockFiles,
   collectStocks,
+  findFirstDayFlat,
 } from '../scripts/build-stock-files.ts'
 import { parseCsv } from '../scripts/csv.ts'
 import { parseIndex, parseSectors, parseUpcoming } from '../scripts/parse-market.ts'
@@ -267,4 +268,23 @@ test('最新報價取最後一個有成交的日子，沒有成交過的股票�
     ['9999', file([['2026-12-24', null, null, null, null, 0, 0]])],
   ])
   assert.deepEqual(buildQuotes(stocks), { 1101: ['2026-12-23', 24, 0.5, 1000, 24500] })
+})
+
+test('只累積一天時，用官方除權息名單分辨平盤和沒有參考價', async () => {
+  const folder = join(root, 'first-day')
+  const day = (code, change) => [code, 10, 10, 10, 10, 1, change, 10]
+  const rule = { today: '2026-12-31', minimum: 1, isFilled: () => true, overwrite: true }
+  const put = (period, rows) => saveDaily(folder, 'prices', { period, rows }, rule)
+  const upcoming = [
+    { code: '6231', date: '2026-12-24' },
+    { code: '1268', date: '2026-12-28' },
+  ]
+  await put('2026-12-24', [day('1264', 1), day('1268', 0), day('6231', 0)])
+  const flat = await findFirstDayFlat([join(root, 'missing'), folder], upcoming)
+  assert.deepEqual(flat, ['1268'])
+  const quotes = buildQuotes(await collectStocks(folder), new Set(flat))
+  assert.deepEqual(Object.values(quotes).map(([, , change]) => change), [1, 0, null])
+  // 有前一天可以比較後，改用收盤價判斷
+  await put('2026-12-28', [day('1264', 0), day('1268', 0), day('6231', 0)])
+  assert.deepEqual(await findFirstDayFlat([folder], upcoming), [])
 })

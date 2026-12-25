@@ -119,6 +119,9 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - `USStockPrice` 的 `Close` 已依股票分割調整，`Adj_Close` 另外還原配息，兩者 1 美元以上只有 2 位小數。有新的配息或分割時，過去的數字會整段重算，所以接著更新時要比對重疊的日期，不同就重新下載整段。
 - 美股沒有配息資料，由收盤價和還原價推算，是近似值。每股 0.02 美元以下的配息分辨不出來。來源可能晚幾天才反映，例如 2026-12-25 時 VYM 和 VT 還沒有 12 月的配息。
 - `USStockInfo` 混有已經下市的代號，只採用最近 30 天更新過的。`BRK.B` 查不到股價。
+- 台股大盤和類股指數在 `TaiwanStockPrice`，代號是 `TAIEX`（1999 年起）、`TPEx`（2005 年起）和 `Semiconductor` 等英文名稱，列在 `src/lib/marketIndexes.ts`。2023 年新增的綠能環保、數位雲端、運動休閒和居家生活沒有歷史資料。
+- 類股指數每檔約有 20 天的價格是錯的，例如 2025-06-11 半導體寫成 1531.87，證交所是 643.65。`parseIndexPrices` 用前後兩天的漲跌核對後略過。大盤指數沒有這個問題。
+- 漲跌家數只算有產業分類的普通股，不含存託憑證，2026-12-24 和證交所公布的家數完全相同。
 - 美股指數的代號是 `^GSPC`、`^IXIC`。匯率使用 `TaiwanExchangeRate` 的即期買賣中間價，2006 年起。
 - `TaiwanStockPrice` 在沒有成交價的日子，開高低收都是 0，程式會略過這些日子。
 - `TaiwanStockPrice` 的 `spread` 是和參考價相比的漲跌，但除權息日固定是 0。這時程式不計漲跌，避免誤當成平盤。前一天沒有成交價時，`spread` 也是 0，程式會和除權息日分開處理。
@@ -220,10 +223,11 @@ FinMind 回信同意後，打開開關的步驟：
 |---|---|
 | `src/App.tsx` | 上方搜尋列、整體版面，依網址決定顯示哪個畫面 |
 | `src/components/*Page.tsx` | 中間視窗的主要畫面：`HomePage`、`StockPage`、`EtfPage`、`PortfolioPage`、`ScreenerPage`、`RecurringPage`（定期定額）、`DividendPage`（股利行事曆） |
+| `src/components/MarketDetail.tsx` | 從首頁各區塊點進來的詳細內容：`IndexPage`（指數和匯率）、`RankingPage`、`SectorPage`、`UpcomingPage`、`WatchlistPage`。新的區塊也要能點開 |
 | `src/components/SidePanel.tsx` | 左側。清單分別是 `WatchlistPanel`、`EtfPanel`、`PortfolioPanel`，授權文字在 `About` |
 | `src/components/*Section.tsx` | 個股頁的分頁，大多使用 `SectionFrame` 切換圖表和表格 |
 | `src/components` 圖表 | `PriceChart`（K 線，Lightweight Charts）、`LineChart`（多條折線）、`MiniChart`（長條圖和單一折線） |
-| `src/lib/route.ts` | 網址格式和個股頁有哪些分頁，例如 `#2330/revenue`、`#AAPL`、`#/etf` |
+| `src/lib/route.ts` | 網址格式和個股頁有哪些分頁，例如 `#2330/revenue`、`#AAPL`、`#/etf`、`#/index/twse`、`#/sectors/半導體` |
 | `src/lib/markets.ts` | 市場、幣別和交易單位。台股代號以數字開頭，美股以英文開頭 |
 | `src/lib/directory.ts` | 所有股票的名稱和市場。美股清單用到時才載入 |
 | `src/lib/market.ts` | 決定每種資料從哪裡來，並合併來源。畫面和「問 AI」都從這裡載入 |

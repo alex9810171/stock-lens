@@ -13,11 +13,13 @@ import {
 import {
   fetchBalanceSheets,
   fetchDividends,
+  fetchIndexPrices,
   fetchInstitutional,
   fetchMargin,
   fetchMonthlyRevenue,
   fetchPrices,
   fetchQuarterlyEps,
+  fetchRates,
   fetchReductions,
   fetchSplits,
   fetchStatements,
@@ -46,6 +48,7 @@ import type { InstitutionalDay } from './institutional.ts'
 import { loadUsModule } from './localOnly.ts'
 import type { MarginDay } from './margin.ts'
 import { loadMarketFile } from './marketFile.ts'
+import { MARKET_INDEXES } from './marketIndexes.ts'
 import { isUsCode } from './markets.ts'
 import { markEmerging, toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
 import { IS_LOCAL, USES_FINMIND } from './source.ts'
@@ -190,6 +193,54 @@ export const loadPrices: Loader<DailyPrice> = async (...request) => {
   if (isUsCode(code)) return loadUsPrices(code, startDate)
   const loaded = await loadPriceRecords(...request)
   return loaded && { ...loaded, rows: markEmerging(toDailyPrices(loaded.rows)) }
+}
+
+/** 開放資料的大盤指數，沒有成交金額。來源沒有漲跌，用前一天的收盤價計算 */
+const loadStoredIndex = async (market: 'twse' | 'tpex'): Promise<PriceRecord[]> =>
+  (await loadMarketFile())[market].map(([date, open, high, low, close], index, days) => ({
+    date,
+    open,
+    high,
+    low,
+    close,
+    volume: 0,
+    change: index === 0 ? 0 : close - days[index - 1]![4],
+  }))
+
+/**
+ * 首頁的指數、匯率和類股指數，code 是 marketIndexes.ts 裡的代號。
+ * 台股大盤有累積的開放資料，其他只在本機版提供。台股的 volume 是成交金額。
+ */
+export const loadIndexPrices: Loader<DailyPrice> = async (code, startDate) => {
+  const market = MARKET_INDEXES.find((index) => index.code === code)?.market
+  if (!IS_LOCAL) return { rows: market ? toDailyPrices(await loadStoredIndex(market)) : [] }
+  if (code === 'USD') {
+    const points = await fetchRates(startDate)
+    const records = points.map(({ date, rate }, index) => ({
+      date,
+      open: rate,
+      high: rate,
+      low: rate,
+      close: rate,
+      volume: 0,
+      change: index === 0 ? 0 : rate - points[index - 1]!.rate,
+    }))
+    return { rows: toDailyPrices(records) }
+  }
+  if (code.startsWith('^')) return loadUsPrices(code, startDate)
+  if (!market) return { rows: toDailyPrices(await fetchIndexPrices(code, startDate)) }
+
+  const stored = await loadStoredIndex(market).catch((): PriceRecord[] => [])
+  try {
+    const history = await fetchIndexPrices(code, startDate)
+    return { rows: toDailyPrices(mergeRows(history, stored, (row) => row.date)) }
+  } catch (error) {
+    if (stored.length === 0) throw error
+    // 查詢次數用完時，畫面上方已經有說明
+    const reason = error instanceof Error && !(error instanceof ReportedError) ? error.message : ''
+    const range = `目前只顯示 ${stored[0]!.date} 起累積的資料。`
+    return { rows: toDailyPrices(stored), notice: reason + range }
+  }
 }
 
 export const loadValuations = createLoader<Valuation>({

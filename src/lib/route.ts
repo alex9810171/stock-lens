@@ -1,3 +1,5 @@
+import { RANKINGS, type RankingId } from './marketFile.ts'
+import { MARKET_INDEXES, type IndexId } from './marketIndexes.ts'
 import { isUsCode } from './markets.ts'
 import { IS_LOCAL } from './source.ts'
 import type { Stock } from './stocks.ts'
@@ -50,17 +52,62 @@ export type Route =
   | { page: 'portfolio' }
   | { page: 'recurring' }
   | { page: 'dividends' }
+  // 首頁各區塊的詳細內容
+  | { page: 'index'; id: IndexId }
+  | { page: 'ranking'; id: RankingId; market: RankingMarket }
+  /** 沒有選類股時列出全部 */
+  | { page: 'sectors'; name: string | null }
+  | { page: 'upcoming' }
+  | { page: 'watchlist'; market: 'tw' | 'us' }
+
+/** 從首頁各區塊點進來的畫面 */
+export type DetailRoute = Extract<
+  Route,
+  { page: 'index' | 'ranking' | 'sectors' | 'upcoming' | 'watchlist' }
+>
+
+const DETAIL_PAGES = ['index', 'ranking', 'sectors', 'upcoming', 'watchlist']
+
+export const isDetail = (route: Route): route is DetailRoute => DETAIL_PAGES.includes(route.page)
+
+export type RankingMarket = 'all' | 'twse' | 'tpex'
 
 export type Mode = 'home' | 'tw' | 'us' | 'etf' | 'portfolio'
 
-/** 網址可能被改壞（例如多了單獨的 %），解不開時當成沒有代號 */
-function decodeCode(text: string): string {
+/** 網址可能被改壞（例如多了單獨的 %），解不開時當成沒有內容 */
+function decode(text: string): string {
   try {
-    return decodeURIComponent(text).toUpperCase()
+    return decodeURIComponent(text)
   } catch {
     return ''
   }
 }
+
+/** 首頁各區塊的詳細內容。不認得的網址回到首頁或預設的選項 */
+function parseDetail(path: string, params: URLSearchParams, isLocal: boolean): Route | null {
+  const [, page, second = ''] = path.split('/')
+  if (page === 'index') {
+    const index = MARKET_INDEXES.find(({ id }) => id === second)
+    return index && (isLocal || index.market) ? { page, id: index.id } : null
+  }
+  if (page === 'ranking') {
+    const market = params.get('market')
+    return {
+      page,
+      id: RANKINGS.find(({ id }) => id === second)?.id ?? 'up',
+      market: market === 'twse' || market === 'tpex' ? market : 'all',
+    }
+  }
+  if (page === 'sectors') return { page, name: decode(second) || null }
+  if (page === 'upcoming') return { page }
+  if (page === 'watchlist') return { page, market: isLocal && second === 'us' ? 'us' : 'tw' }
+  return null
+}
+
+export const routeToRanking = (id: RankingId, market: RankingMarket = 'all') =>
+  `#/ranking/${id}${market === 'all' ? '' : `?market=${market}`}`
+
+export const routeToSector = (name: string) => `#/sectors/${encodeURIComponent(name)}`
 
 /** 沒有代號時是首頁，不認得的分頁會回到走勢圖。美股、ETF 表現和投資組合只在本機版提供 */
 export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
@@ -71,11 +118,15 @@ export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
   if (isLocal && path === '/recurring') return { page: 'recurring' }
   if (isLocal && path === '/dividends') return { page: 'dividends' }
 
+  const params = new URLSearchParams(query)
+  const detail = path.startsWith('/') ? parseDetail(path, params, isLocal) : null
+  if (detail) return detail
+
   const [first = '', name] = path.split('/')
-  const code = decodeCode(first)
+  const code = decode(first).toUpperCase()
   if (!code || path.startsWith('/') || (!isLocal && isUsCode(code))) return { page: 'home' }
   const view = ALL_VIEWS.find(({ id }) => id === name)?.id ?? 'overview'
-  const from = new URLSearchParams(query).get('from')
+  const from = params.get('from')
   return {
     page: 'stock',
     code,
@@ -93,7 +144,8 @@ export const routeTo = (
 
 /** 左側四個按鈕中，目前是哪一個 */
 export function modeOf(route: Route): Mode {
-  if (['screener', 'recurring', 'dividends'].includes(route.page)) return 'home'
-  if (route.page !== 'stock') return route.page as Mode
-  return route.from ?? (isUsCode(route.code) ? 'us' : 'tw')
+  if (route.page === 'stock') return route.from ?? (isUsCode(route.code) ? 'us' : 'tw')
+  if (route.page === 'etf' || route.page === 'portfolio') return route.page
+  // 看美股自選股的詳情時，左側也列出美股
+  return route.page === 'watchlist' && route.market === 'us' ? 'us' : 'home'
 }

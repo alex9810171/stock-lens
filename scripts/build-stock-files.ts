@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toDailyPrices } from '../src/lib/prices.ts'
 import { growthRate } from '../src/lib/fundamentals.ts'
-import type { QuotesFile, ScreenerFile } from '../src/lib/siteFiles.ts'
+import type { QuotesFile, ScreenerFile, UpcomingDividend } from '../src/lib/siteFiles.ts'
 import { storedPrices, type StockFile } from '../src/lib/stockFile.ts'
 import { buildMarketFile, readSnapshot } from './market-file.ts'
 import { listPeriods, readTable, writeSafely } from './store.ts'
@@ -66,18 +66,40 @@ export async function buildStockFiles(
   }
 }
 
-/** 每檔股票最新一天有成交的報價 */
-export function buildQuotes(stocks: Map<string, StockFile>): QuotesFile {
+/**
+ * 每檔股票最新一天有成交的報價。
+ * 來源的漲跌 0 可能是平盤，也可能是除權息日沒有參考價，平常用前一天的收盤價分辨。
+ * flat 是另外確認過的平盤，見 findFirstDayFlat。
+ */
+export function buildQuotes(stocks: Map<string, StockFile>, flat = new Set<string>()): QuotesFile {
   const quotes: QuotesFile = {}
   for (const [code, stock] of stocks) {
     const latest = toDailyPrices(storedPrices(stock)).at(-1)
     if (!latest) continue
-    const { date, close, change, volume } = latest
+    const { date, close, volume } = latest
+    const change = latest.change ?? (flat.has(code) ? 0 : null)
     // 舊資料沒有成交金額，用收盤價估算
     const amount = stock.prices.findLast(([day]) => day === date)?.[7]
     quotes[code] = [date, close, change, volume, amount ?? Math.round(close * volume)]
   }
   return quotes
+}
+
+/**
+ * 市場剛開始累積、只有一天資料時，沒有前一天可以比較。
+ * 這時不在官方除權息名單上，漲跌又是 0 的就是平盤。folders 是同一個市場的資料夾。
+ */
+export async function findFirstDayFlat(
+  folders: string[],
+  upcoming: Pick<UpcomingDividend, 'code' | 'date'>[],
+): Promise<string[]> {
+  const periods = await Promise.all(folders.map((root) => listPeriods(root, 'prices')))
+  const [day, ...others] = new Set(periods.flat())
+  if (!day || others.length > 0) return []
+  const root = folders[periods.findIndex((days) => days.includes(day))]!
+  const table = await readTable<(number | null)[]>(root, 'prices', day)
+  const excluded = new Set(upcoming.filter(({ date }) => date === day).map(({ code }) => code))
+  return table!.rows.flatMap(([code, ...cells]) => (cells[5] === 0 && !excluded.has(code) ? code : []))
 }
 
 /** 選股用的數字。各公司公布時間不同，只採用同一天、同一個月和同一季的資料，才能互相比較 */
@@ -130,9 +152,13 @@ export async function buildSiteData(): Promise<void> {
   const output = folder('public/data')
   const stocks = await collectStocks(...DATA_FOLDERS)
   await buildStockFiles(stocks, join(output, 'twse'))
-  await writeSafely(join(output, 'quotes.json'), JSON.stringify(buildQuotes(stocks)))
-  await writeSafely(join(output, 'screener.json'), JSON.stringify(buildScreener(stocks)))
   const market = await buildMarketFile(await readSnapshot(DATA_FOLDERS), DATA_FOLDERS)
+  const flat = await Promise.all(
+    [DATA_FOLDERS, DATA_FOLDERS.map(tpexFolder)].map((roots) => findFirstDayFlat(roots, market.upcoming)),
+  )
+  const quotes = buildQuotes(stocks, new Set(flat.flat()))
+  await writeSafely(join(output, 'quotes.json'), JSON.stringify(quotes))
+  await writeSafely(join(output, 'screener.json'), JSON.stringify(buildScreener(stocks)))
   await writeSafely(join(output, 'market.json'), JSON.stringify(market))
   console.log(`已產生 ${stocks.size} 檔股票的資料`)
 }

@@ -5,6 +5,7 @@ import { isUsCode } from '../lib/markets.ts'
 import { contributions, groupHoldings, type GroupBy } from '../lib/portfolioAnalysis.ts'
 import type { PortfolioSummary } from '../lib/usePortfolio.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
+import { ChangeBar } from './ChangeBar.tsx'
 import { DataTable } from './DataTable.tsx'
 
 const GROUPS: { value: GroupBy; label: string }[] = [
@@ -75,12 +76,7 @@ export function PortfolioAnalysis({ summary, directory }: {
                 {nameOf(row.code)} <span className="muted">{row.code}</span>
               </>,
               amount(row.total),
-              <span className="sector-bar wide" aria-hidden="true">
-                <span
-                  className={row.total < 0 ? 'negative' : ''}
-                  style={{ width: `${(Math.abs(row.total) / largest) * 50}%` }}
-                />
-              </span>,
+              <ChangeBar value={row.total} largest={largest} wide />,
               amount(row.unrealized),
               amount(row.realized),
               formatAmount(row.dividends),

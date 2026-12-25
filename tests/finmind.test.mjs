@@ -6,6 +6,7 @@ import {
   parseMonthlyRevenue,
   parsePrices,
   parseQuarterlyEps,
+  parseIndexPrices,
   parseRates,
   parseValuations,
 } from '../src/lib/finmind.ts'
@@ -187,4 +188,33 @@ test('匯率取即期買賣的中間價，沒有報價的日子略過', () => {
   assert.deepEqual(parseRates([rate('2006-01-02', 0, 0), rate('2026-12-24', 32.995, 33.095)]), [
     { date: '2026-12-24', rate: 33.045 },
   ])
+})
+
+test('類股指數略過價格明顯錯誤的日子，成交量改用成交金額', () => {
+  const row = (date, close, spread) => ({
+    date,
+    open: close,
+    max: close,
+    min: close,
+    close,
+    spread,
+    Trading_Volume: 1,
+    Trading_money: 5000,
+  })
+  // 2025-06-11 證交所是 643.65，來源寫成 1531.87
+  const rows = [
+    row('2025-06-09', 630, 1),
+    row('2025-06-10', 633.54, 3.54),
+    row('2025-06-11', 1531.87, 10.11),
+    row('2025-06-12', 632.53, -11.12),
+    row('2025-06-13', 630.53, -2),
+  ]
+  const dates = (list) => parseIndexPrices(list).map(({ date }) => date.slice(8))
+  assert.deepEqual(dates(rows), ['09', '10', '12', '13'])
+  // 隔天的漲跌仍然是官方公布的數字
+  assert.equal(parseIndexPrices(rows)[2].change, -11.12)
+  assert.equal(parseIndexPrices(rows)[0].volume, 5000)
+  // 最新一天沒有隔天可以核對：幅度合理就保留，不合理就略過
+  assert.deepEqual(dates(rows.slice(0, 4)), ['09', '10', '12'])
+  assert.deepEqual(dates(rows.slice(0, 3)), ['09', '10'])
 })

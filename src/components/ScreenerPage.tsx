@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { createCache } from '../lib/cache.ts'
+import { useMemo, useState } from 'react'
 import type { Directory } from '../lib/directory.ts'
 import { directionOf, formatGrowth, formatMonth, formatPercent, formatPrice } from '../lib/format.ts'
+import { loadScreenerFile } from '../lib/marketFile.ts'
 import { useQuotes } from '../lib/quotes.ts'
 import { routeTo } from '../lib/route.ts'
 import {
@@ -13,21 +13,11 @@ import {
   type FieldId,
   type Filters,
 } from '../lib/screener.ts'
-import type { ScreenerFile } from '../lib/siteFiles.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 
-const cached = createCache<ScreenerFile>()
-const loadScreener = () =>
-  cached('screener', async () => {
-    const response = await fetch(`${import.meta.env.BASE_URL}data/screener.json`)
-    if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) {
-      throw new Error('還沒有選股用的資料，請稍後再試。')
-    }
-    return response.json()
-  })
-
-const MARKETS = [
+export const MARKETS = [
   { value: 'all' as const, label: '全部' },
   { value: 'twse' as const, label: '上市' },
   { value: 'tpex' as const, label: '上櫃' },
@@ -37,21 +27,10 @@ const MARKETS = [
 const PAGE = 50
 
 export function ScreenerPage({ directory }: { directory: Directory }) {
-  const [file, setFile] = useState<ScreenerFile | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { data: file, problem } = useLoaded(loadScreenerFile)
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [sort, setSort] = useState<{ id: FieldId; descending: boolean }>({ id: 'yield', descending: true })
   const [limit, setLimit] = useState(PAGE)
-
-  useEffect(() => {
-    let current = true
-    loadScreener()
-      .then((loaded) => current && setFile(loaded))
-      .catch((error: unknown) => current && setProblem(error instanceof Error ? error.message : '載入失敗。'))
-    return () => {
-      current = false
-    }
-  }, [])
 
   const stocks = useMemo(() => (file ? toScreened(file, directory.find) : []), [file, directory])
   const industries = useMemo(

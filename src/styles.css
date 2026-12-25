@@ -1652,6 +1652,16 @@ thead th {
   margin-bottom: 6px;
 }
 
+/* 標題和指數卡片都是連結，點了看完整內容 */
+.card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-title a:hover {
+  color: var(--accent);
+}
+
 .cards {
   display: grid;
   flex: none;
@@ -1662,8 +1672,20 @@ thead th {
 .index-card {
   display: grid;
   align-content: start;
+  /* 和載入後一樣高，下面的內容才不會跳動 */
+  min-height: 8.6rem;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  color: inherit;
+  text-decoration: none;
+}
+
+.index-card:hover {
+  border-color: var(--accent);
+}
+
+.index-card:hover h2 {
+  color: var(--accent);
 }
 
 .index-card h2 {
@@ -1717,15 +1739,28 @@ thead th {
   list-style: none;
 }
 
-.sectors li {
+.sectors a {
   display: grid;
   grid-template-columns: 8em minmax(0, 1fr) 4.6em;
   gap: 8px;
   align-items: center;
   padding: 4px 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
 }
 
-.sectors li > span:last-child {
+.sectors a:hover {
+  color: var(--accent);
+  background: var(--soft);
+}
+
+/* 外框畫在裡面，才不會被捲動區域切掉 */
+.sectors a:focus-visible {
+  outline-offset: -2px;
+}
+
+.sectors a > span:last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -1767,6 +1802,51 @@ thead th {
 
 .home-rows + .card-head {
   margin-top: 14px;
+}
+
+/* 首頁各區塊的詳細內容 */
+
+.detail-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+}
+
+/* 上漲、平盤、下跌家數的比例，數字在下面 */
+.breadth {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+}
+
+.breadth span {
+  flex-basis: 0;
+  background: var(--mark);
+  border-radius: 3px;
+}
+
+.breadth .up {
+  background: var(--chart-up);
+}
+
+.breadth .down {
+  background: var(--chart-down);
+}
+
+.breadth-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.breadth-counts a {
+  color: inherit;
 }
 
 /* 右側 AI 欄 */
@@ -2175,6 +2255,11 @@ thead th {
 
   .cards {
     grid-template-columns: 1fr 1fr;
+  }
+
+  /* 縮短長條，後面的數字才不必左右捲動 */
+  .sector-bar.wide {
+    width: 56px;
   }
 
   /* 名稱和數字一行，長條在下面 */

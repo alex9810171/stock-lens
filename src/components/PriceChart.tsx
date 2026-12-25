@@ -51,8 +51,8 @@ interface Props {
   lines: ChartLine[]
   marks?: ChartMark[]
   panes?: ChartPane[]
-  /** 幾股算一個成交量單位 */
-  lotSize: number
+  /** 幾股算一個成交量單位。沒有成交量的資料是 null，不畫成交量 */
+  lotSize: number | null
   /** 畫面要顯示的第一筆資料位置 */
   firstVisible: number
   onHover: (index: number | null) => void
@@ -157,32 +157,35 @@ export function PriceChart(props: Props) {
     }
     for (const line of lines) addLine(line, 0)
 
-    const volume = chart.addSeries(
-      HistogramSeries,
-      {
-        priceFormat: { type: 'custom', minMove: 1, formatter: formatAxisCount },
-        priceLineVisible: false,
-        lastValueVisible: false,
-      },
-      1,
-    )
     const volumeUp = color('var(--volume-up)')
     const volumeDown = color('var(--volume-down)')
-    volume.setData(
-      bars.map((bar) =>
-        isTraded(bar)
-          ? {
-              time: bar.date,
-              value: bar.volume / lotSize,
-              color: bar.close >= bar.open ? volumeUp : volumeDown,
-            }
-          : { time: bar.date },
-      ),
-    )
-    volume.priceScale().applyOptions({ entireTextOnly: true, scaleMargins: { top: 0.1, bottom: 0 } })
+    let volume: ISeriesApi<'Histogram'> | null = null
+    if (lotSize !== null) {
+      volume = chart.addSeries(
+        HistogramSeries,
+        {
+          priceFormat: { type: 'custom', minMove: 1, formatter: formatAxisCount },
+          priceLineVisible: false,
+          lastValueVisible: false,
+        },
+        1,
+      )
+      volume.setData(
+        bars.map((bar) =>
+          isTraded(bar)
+            ? {
+                time: bar.date,
+                value: bar.volume / lotSize,
+                color: bar.close >= bar.open ? volumeUp : volumeDown,
+              }
+            : { time: bar.date },
+        ),
+      )
+      volume.priceScale().applyOptions({ entireTextOnly: true, scaleMargins: { top: 0.1, bottom: 0 } })
+    }
 
     panes?.forEach(({ lines: paneLines, histogram, range }, index) => {
-      const pane = index + 2
+      const pane = index + (volume ? 2 : 1)
       const scale = range && {
         autoscaleInfoProvider: () => ({ priceRange: { minValue: range[0], maxValue: range[1] } }),
       }
@@ -213,7 +216,7 @@ export function PriceChart(props: Props) {
     if (marks?.length) {
       const style = { line: color('var(--mark)'), text: color('var(--text)'), background: surface }
       candles.attachPrimitive(new MarkLines(marks, style, true))
-      volume.attachPrimitive(new MarkLines(marks, style, false))
+      volume?.attachPrimitive(new MarkLines(marks, style, false))
     }
 
     if (group) group.set(chart, { series: candles, bars })

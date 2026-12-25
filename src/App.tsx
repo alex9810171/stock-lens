@@ -10,13 +10,18 @@ import { useDataProblem } from './lib/dataStatus.ts'
 import { stockOf, useDirectory } from './lib/directory.ts'
 import { DividendPage, EtfPage, PortfolioHome, RecurringPage } from './lib/localPages.tsx'
 import { isUsCode } from './lib/markets.ts'
-import { modeOf, parseRoute, routeTo } from './lib/route.ts'
+import { isDetail, modeOf, parseRoute, routeTo } from './lib/route.ts'
 import { settings, updateSettings } from './lib/settings.ts'
 import { useStore } from './lib/storage.ts'
 import { useTheme } from './lib/theme.ts'
+import { useStartAtTop } from './lib/useScroll.ts'
 
 const ScreenerPage = lazy(() =>
   import('./components/ScreenerPage.tsx').then((module) => ({ default: module.ScreenerPage })),
+)
+
+const MarketDetail = lazy(() =>
+  import('./components/MarketDetail.tsx').then((module) => ({ default: module.MarketDetail })),
 )
 
 /** 放得下三欄的寬度，和 styles.css 相同。放不下時「問 AI」從右側滑出 */
@@ -49,6 +54,8 @@ export function App() {
   // 沒有可以問的內容時不顯示「問 AI」
   const canAsk = ['stock', 'etf', 'portfolio'].includes(route.page)
   const asking = canAsk && (wide ? assistant : sliding)
+  // 同一檔股票切換分頁時不算新的畫面
+  useStartAtTop(code ?? (route.page === 'sectors' ? `sectors/${route.name}` : route.page))
 
   useEffect(() => {
     const handleHashChange = () => setRoute(parseRoute(location.hash))
@@ -153,6 +160,7 @@ export function App() {
           <Suspense fallback={<main className="stage" />}>
             {route.page === 'home' && <HomePage directory={directory} />}
             {route.page === 'screener' && <ScreenerPage directory={directory} />}
+            {isDetail(route) && <MarketDetail route={route} directory={directory} />}
             {route.page === 'dividends' && DividendPage && <DividendPage directory={directory} />}
             {route.page === 'recurring' && RecurringPage && <RecurringPage directory={directory} />}
             {route.page === 'etf' && EtfPage && <EtfPage {...pageProps} />}

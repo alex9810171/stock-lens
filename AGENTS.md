@@ -22,6 +22,8 @@
 - 版面：左側四個按鈕（台股、美股、ETF 表現、投資組合）和對應的清單，中間用上方分頁切換內容，右側「問 AI」可以收合。電腦上不需要上下捲動，1366×641 也要符合。
 - 手機也要能順暢使用而且省電：圖表用到才載入，不用計時器定時更新，減少動畫。
 - 台股慣例紅漲綠跌，美股也預設相同，可以在「指標」選單切換。
+- 外觀預設跟隨系統的深淺色，可以手動切換。圖表顏色另外挑選，不是直接反相。
+- 定期定額試算只用過去的資料，股利行事曆的全年股利標明是估算，都不做預測。
 - 投資組合存在瀏覽器，本機版另外備份到 `local/backup`，不提交、不上傳。換電腦用匯出、匯入。
 - AI 分析不使用付費 API。「問 AI」只整理問題和數據並複製，由使用者自己的 AI 工具回答。投資組合的數字要先列出來，使用者按下複製才會放到剪貼簿。
 - 只描述事實，不提供買賣建議。
@@ -110,6 +112,10 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - `TaiwanStockSplitPrice` 包含分割、反分割和面額變更，一次查全市場。ETF 分割日的 `spread` 是和參考價相比，個股面額變更則是 0。
 - `TaiwanStockCapitalReductionReferencePrice`（減資）沒有 token 只能逐檔查。股價停牌 6 天以上、恢復後沒有參考價、也沒有其他紀錄可以解釋時才查詢。
 - 損益表的稅後淨利，一般業是 `IncomeAfterTaxes`，金融業是 `IncomeAfterTax`。金融業沒有毛利和營業利益。
+- 除權息紀錄從 2003 年 5 月開始，上櫃從 2008 年 8 月開始，減資更晚。更早的股價，以及查不到紀錄的減資之前，都不提供還原價，由 `dividends.ts` 的 `adjustedSince` 判斷。
+- 除息日遇到颱風休市時，紀錄仍然是原本的日期，要算在下一個交易日。
+- 興櫃期間沒有開盤價，`open` 填的是前一日均價。`markEmerging` 找出這段期間，畫面上的開盤價顯示「—」。
+- 同一天除權又除息（權息）時只有合計金額，分不出現金和配股，所以不計算殖利率。
 - `USStockPrice` 的 `Close` 已依股票分割調整，`Adj_Close` 另外還原配息，兩者 1 美元以上只有 2 位小數。有新的配息或分割時，過去的數字會整段重算，所以接著更新時要比對重疊的日期，不同就重新下載整段。
 - 美股沒有配息資料，由收盤價和還原價推算，是近似值。每股 0.02 美元以下的配息分辨不出來。來源可能晚幾天才反映，例如 2026-12-25 時 VYM 和 VT 還沒有 12 月的配息。
 - `USStockInfo` 混有已經下市的代號，只採用最近 30 天更新過的。`BRK.B` 查不到股價。
@@ -213,7 +219,7 @@ FinMind 回信同意後，打開開關的步驟：
 | 位置 | 內容 |
 |---|---|
 | `src/App.tsx` | 上方搜尋列、整體版面，依網址決定顯示哪個畫面 |
-| `src/components/*Page.tsx` | 中間視窗的主要畫面：`HomePage`、`StockPage`、`EtfPage`、`PortfolioPage`、`ScreenerPage` |
+| `src/components/*Page.tsx` | 中間視窗的主要畫面：`HomePage`、`StockPage`、`EtfPage`、`PortfolioPage`、`ScreenerPage`、`RecurringPage`（定期定額）、`DividendPage`（股利行事曆） |
 | `src/components/SidePanel.tsx` | 左側。清單分別是 `WatchlistPanel`、`EtfPanel`、`PortfolioPanel`，授權文字在 `About` |
 | `src/components/*Section.tsx` | 個股頁的分頁，大多使用 `SectionFrame` 切換圖表和表格 |
 | `src/components` 圖表 | `PriceChart`（K 線，Lightweight Charts）、`LineChart`（多條折線）、`MiniChart`（長條圖和單一折線） |
@@ -226,7 +232,8 @@ FinMind 回信同意後，打開開關的步驟：
 | `src/lib/finmind.ts`、`finmindUs.ts` | FinMind 的欄位名稱和資料特例，其他檔案不碰 FinMind 的格式 |
 | `src/lib/stockFile.ts`、`historyFile.ts`、`siteFiles.ts` | 專案裡各種檔案的格式，`scripts` 也使用同一份定義 |
 | `src/lib/dividends.ts`、`performance.ts`、`etf.ts` | 還原價、區間報酬、回落和 ETF 比較 |
-| `src/lib/portfolio.ts`、`portfolioHistory.ts`、`portfolioSuggestions.ts`、`fees.ts` | 損益和 XIRR、市值走勢、補登建議、手續費和稅 |
+| `src/lib/portfolio*.ts`、`fees.ts`、`tradeCsv.ts` | 損益和 XIRR、市值走勢、補登建議、占比分析、手續費和稅、CSV 匯入 |
+| `src/lib/recurring.ts`、`dividendPlan.ts` | 定期定額試算、全年股利估算 |
 | `src/lib/storage.ts`、`settings.ts`、`watchlists.ts`、`portfolioStore.ts` | 存在瀏覽器的設定和資料 |
 | `src/lib/aiTopics.ts`、`aiPrompt.ts`、`questions.ts` | 「問 AI」的內容、文字和建議問題 |
 | `.github/workflows` | `update-data.yml` 每天更新資料，`deploy.yml` 建置並發布網站 |
@@ -236,7 +243,7 @@ FinMind 回信同意後，打開開關的步驟：
 - 個股頁新增分頁時：在 `finmind.ts` 加查詢和格式轉換，並在 `finmind-cache.ts` 允許這個資料集，再到 `market.ts`、`history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加分頁，最後做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
 - 版面有三種寬度：1180 px 以上是三欄；以下「問 AI」改成從右側滑出；760 px 以下左側清單變成橫向一列，整頁一起捲動。改版面後，1366×641 的筆電畫面也要確認不必捲動。
 - `scripts` 是 TypeScript，由 Node.js 直接執行，不必編譯，也不使用任何套件。`tests` 是 `.mjs`，沒有型別檢查。
-- 顏色都定義在 `styles.css` 的變數。畫在 canvas 的 K 線圖用 `colors.ts` 的 `resolveColor` 讀取。
+- 顏色都定義在 `styles.css` 的變數，新增顏色時要同時加深色版，測試會檢查。畫在 canvas 的 K 線圖用 `colors.ts` 的 `resolveColor` 讀取。
 
 ## 圖表
 
@@ -287,6 +294,7 @@ $env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
 | `npm run update-data` | 下載最新的開放資料到 `data` 資料夾，平常由 GitHub Actions 執行。加上 `-- --local` 改存到 `local/data` |
 | `npm run update-stocks` | 更新搜尋用的股票清單 |
 | `npm run save-history` | 從 FinMind 下載歷史資料到 `history` 資料夾，可以指定代號 |
+| `npm run audit` | 抽查已存檔的資料，和官方開放資料比對，不查詢 FinMind。可以指定檔數和亂數種子 |
 
 ## 兩台電腦輪流開發
 

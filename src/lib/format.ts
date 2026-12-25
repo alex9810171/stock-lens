@@ -2,6 +2,8 @@ const decimal = new Intl.NumberFormat('zh-TW', { minimumFractionDigits: 2, maxim
 const integer = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
 const compact = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 })
 
+const fractional = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 4 })
+
 const signOf = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '')
 
 /** 固定兩位小數，用在股價、EPS 和倍數 */
@@ -46,8 +48,7 @@ export const formatSignedAmount = (value: number) => {
 export const formatSigned = (value: number) => `${signOf(value)}${decimal.format(Math.abs(value))}`
 
 /** 股數，零股最多顯示 4 位小數 */
-export const formatShares = (shares: number) =>
-  new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 4 }).format(shares)
+export const formatShares = (shares: number) => fractional.format(shares)
 
 /** 座標軸上的數量，單位另外說明 */
 export const formatAxisCount = (count: number) => {

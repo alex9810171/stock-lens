@@ -53,6 +53,15 @@ export type Route =
 
 export type Mode = 'home' | 'tw' | 'us' | 'etf' | 'portfolio'
 
+/** 網址可能被改壞（例如多了單獨的 %），解不開時當成沒有代號 */
+function decodeCode(text: string): string {
+  try {
+    return decodeURIComponent(text).toUpperCase()
+  } catch {
+    return ''
+  }
+}
+
 /** 沒有代號時是首頁，不認得的分頁會回到走勢圖。美股、ETF 表現和投資組合只在本機版提供 */
 export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
   const [path = '', query = ''] = hash.replace(/^#/, '').split('?')
@@ -63,7 +72,7 @@ export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
   if (isLocal && path === '/dividends') return { page: 'dividends' }
 
   const [first = '', name] = path.split('/')
-  const code = first.startsWith('/') ? '' : decodeURIComponent(first).toUpperCase()
+  const code = decodeCode(first)
   if (!code || path.startsWith('/') || (!isLocal && isUsCode(code))) return { page: 'home' }
   const view = ALL_VIEWS.find(({ id }) => id === name)?.id ?? 'overview'
   const from = new URLSearchParams(query).get('from')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_FEES, estimateFees, taxRate } from '../src/lib/fees.ts'
 import { buildPositions, cashFlows, evaluate, findProblem, xirr } from '../src/lib/portfolio.ts'
-import { buildHistory } from '../src/lib/portfolioHistory.ts'
+import { buildHistory, rateAt } from '../src/lib/portfolioHistory.ts'
 
 const near = (actual, expected, digits = 6) =>
   assert.ok(Math.abs(actual - expected) < 10 ** -digits, `${actual} ≠ ${expected}`)
@@ -170,6 +170,13 @@ test('台股分割用還原分割後的股價，停止交易期間市值不變',
   )
   near(history[0].value, 188_650)
   near(history[1].value, 190_280)
+})
+
+test('匯率用當天或之前最近一筆，太早時用第一筆', () => {
+  const points = ['2026-01-02', '2026-01-05', '2026-01-08'].map((date, index) => ({ date, rate: 30 + index }))
+  const dates = ['2025-12-01', '2026-01-02', '2026-01-04', '2026-01-08', '2026-02-01']
+  assert.deepEqual(dates.map((date) => rateAt(points, date)), [30, 30, 30, 32, 32])
+  assert.equal(rateAt([], '2026-01-01'), undefined)
 })
 
 test('股利和賣出算進報酬，賣光後報酬率維持不變', () => {

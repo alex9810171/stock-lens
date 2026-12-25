@@ -1,6 +1,6 @@
 // 定期定額試算：用過去的還原價計算，每月固定日期投入固定金額。只呈現過去的結果，不做預測。
 import { splitCloseOf, totalCloseOf } from './performance.ts'
-import type { RatePoint } from './portfolioHistory.ts'
+import { rateAt, type RatePoint } from './portfolioHistory.ts'
 import { xirr, type CashFlow } from './portfolio.ts'
 import type { DailyPrice } from './prices.ts'
 
@@ -84,8 +84,7 @@ export function simulate({ monthly, start, items }: RecurringPlan): PlanResult |
 
   // 每個標的把每次投入換算成「還原股數」，之後乘上當天的還原價和匯率就是市值
   const holdings = usable.map(({ weight, prices, rates }) => {
-    const rateOn = (date: string) =>
-      rates === undefined ? 1 : ((rates.findLast((row) => row.date <= date) ?? rates[0])?.rate ?? 0)
+    const rateOn = (date: string) => (rates === undefined ? 1 : (rateAt(rates, date) ?? 0))
     const buys = planned.flatMap((date) => {
       const index = nextIndex(prices, date)
       if (index < 0) return []

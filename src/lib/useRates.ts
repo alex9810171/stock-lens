@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchRates } from './finmind.ts'
-import type { RatePoint } from './portfolioHistory.ts'
+import { rateAt, type RatePoint } from './portfolioHistory.ts'
 
 const START = '2005-01-01'
 
@@ -15,12 +15,12 @@ export interface Rates {
 
 const EMPTY: Rates = { points: [], loading: false, on: () => undefined }
 
-export function toRates(points: RatePoint[]): Rates {
+function toRates(points: RatePoint[]): Rates {
   return {
     points,
     loading: false,
     latest: points.at(-1),
-    on: (date) => (points.findLast((point) => point.date <= date) ?? points[0])?.rate,
+    on: (date) => rateAt(points, date),
   }
 }
 

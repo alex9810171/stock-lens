@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { stockOf, type Directory } from '../lib/directory.ts'
+import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import { useQuotes } from '../lib/quotes.ts'
 import { routeTo } from '../lib/route.ts'
 import { settings, updateSettings } from '../lib/settings.ts'
@@ -39,6 +39,7 @@ export function WatchlistPanel({ market, code, directory }: Props) {
   const { watchSort } = useStore(settings)
   const list = activeList(all, market)
   const quotes = useQuotes(list.codes)
+  useUsNames(list.codes, directory)
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<'add' | 'rename' | null>(null)
 

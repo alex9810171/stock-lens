@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { estimateAnnual, upcomingFor, type AnnualEstimate } from '../lib/dividendPlan.ts'
 import { todayInTaipei } from '../lib/dates.ts'
-import { stockOf, type Directory } from '../lib/directory.ts'
+import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import { formatAmount, formatAxisMoney, formatPercent, formatPrice, formatShares } from '../lib/format.ts'
 import { loadMarketFile } from '../lib/marketFile.ts'
 import { isUsCode, unitOf } from '../lib/markets.ts'
@@ -58,6 +58,7 @@ export function DividendPage({ directory }: { directory: Directory }) {
   )
   const codes = useMemo(() => [...held.keys(), ...watched], [held, watched])
   const { data, errors, loading, retry } = useSeries(codes, MONTHS)
+  useUsNames(codes, directory)
   const rates = useRates(codes.some(isUsCode))
 
   const estimates = useMemo(

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { loadUs, type Directory } from '../lib/directory.ts'
+import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import { monthsBefore, todayInTaipei } from '../lib/dates.ts'
 import {
   directionOf,
@@ -29,7 +29,6 @@ import { useStore } from '../lib/storage.ts'
 import { describeUpcoming } from '../lib/upcoming.ts'
 import { useRates } from '../lib/useRates.ts'
 import { activeList, watchlists } from '../lib/watchlists.ts'
-import { stockOf } from '../lib/directory.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { StockRow } from './StockRow.tsx'
@@ -314,10 +313,7 @@ function Mine({ directory }: { directory: Directory }) {
     ...(IS_LOCAL ? activeList(lists, 'us').codes.slice(0, 6) : []),
   ]
   const quotes = useQuotes(codes)
-  const isUnknown = codes.some((code) => !directory.find(code))
-  useEffect(() => {
-    if (isUnknown && directory.status === 'ready') loadUs()
-  }, [isUnknown, directory.status])
+  useUsNames(codes, directory)
   return (
     <section className="card" aria-label="我的自選股和投資組合">
       {HomePortfolios && (

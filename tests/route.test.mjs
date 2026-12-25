@@ -15,6 +15,7 @@ const TWSE = { market: 'twse', kind: 'stock' }
 test('網址記錄股票代號和分頁，舊網址繼續可用', () => {
   assert.deepEqual(local(''), { page: 'home' })
   assert.deepEqual(local('#/unknown'), { page: 'home' })
+  assert.deepEqual(local('#%E0%A4%A'), { page: 'home' })
   assert.deepEqual(local('#2330/revenue'), stock('2330', 'revenue'))
   assert.deepEqual(local('#00400a'), stock('00400A'))
   assert.deepEqual(local('#2317/unknown'), stock('2317'))

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { stockTopic } from '../lib/aiTopics.ts'
 import type { Directory } from '../lib/directory.ts'
 import { marketLabel } from '../lib/stocks.ts'
@@ -11,7 +11,7 @@ import {
 import { routeTo, viewsFor, type ViewId } from '../lib/route.ts'
 import type { Stock } from '../lib/stocks.ts'
 import { useStock } from '../lib/useStock.ts'
-import { Assistant } from './Assistant.tsx'
+import { AssistantSlot } from './AssistantSlot.tsx'
 import { PriceSection } from './PriceSection.tsx'
 import { QuoteHeader } from './QuoteHeader.tsx'
 import { Tabs } from './Tabs.tsx'
@@ -47,9 +47,6 @@ export function StockPage(props: Props) {
   // 這檔股票沒有這個分頁時（例如 ETF 沒有月營收），顯示走勢圖
   const view = views.some(({ id }) => id === requested) ? requested : 'overview'
   const sources = useStock(stock, view)
-  // 展開過才載入，收合後保留對話
-  const [asked, setAsked] = useState(asking)
-  if (asking && !asked) setAsked(true)
   const topic = useMemo(() => stockTopic(stock, view), [stock, view])
 
   return (
@@ -91,7 +88,7 @@ export function StockPage(props: Props) {
           </Suspense>
         </div>
       </main>
-      {asked && <Assistant topic={topic} open={asking} onClose={onCloseAssistant} />}
+      <AssistantSlot topic={topic} open={asking} onClose={onCloseAssistant} />
     </>
   )
 }

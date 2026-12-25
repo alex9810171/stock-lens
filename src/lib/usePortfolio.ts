@@ -31,10 +31,14 @@ const sum = <T>(items: T[], valueOf: (item: T) => number) =>
   items.reduce((total, item) => total + valueOf(item), 0)
 
 /** 台幣合計 */
-export function summarize(holdings: Holding[], positions: Position[], portfolio: Portfolio): Totals {
+function totalsOf(holdings: Holding[], positions: Position[], portfolio: Portfolio): Totals {
   const value = sum(holdings, (item) => item.valueTwd)
-  const latest = holdings.reduce((date, { market }) => (market.date > date ? market.date : date), '')
   const flows = cashFlows(portfolio.trades)
+  // 今天剛買、還沒有收盤價時，最後一天以交易日為準
+  const latest = holdings.reduce(
+    (date, { market }) => (market.date > date ? market.date : date),
+    flows.at(-1)?.date ?? '',
+  )
   return {
     value,
     cost: sum(holdings, (item) => item.costTwd),
@@ -89,7 +93,7 @@ export function usePortfolio(portfolio: Portfolio, extraCodes: string[] = []): P
       series,
       rates,
       loading: series.loading || rates.loading,
-      total: summarize(holdings, positions, portfolio),
+      total: totalsOf(holdings, positions, portfolio),
     }
   }, [positions, held, series, rates, portfolio])
 }

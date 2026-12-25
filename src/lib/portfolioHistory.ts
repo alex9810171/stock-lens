@@ -1,4 +1,5 @@
 // 投資組合每天的市值和報酬，用來畫走勢圖。
+import { isUsCode } from './markets.ts'
 import { splitCloseOf } from './performance.ts'
 import { cashFlows, sortTrades, type Trade } from './portfolio.ts'
 import type { DailyPrice } from './prices.ts'
@@ -7,6 +8,18 @@ export interface RatePoint {
   date: string
   /** 1 美元等於多少台幣 */
   rate: number
+}
+
+/** 某一天或之前最近的匯率。比第一筆更早時用第一筆，沒有資料時是 undefined */
+export function rateAt(points: RatePoint[], date: string): number | undefined {
+  let low = 0
+  let high = points.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (points[middle]!.date <= date) low = middle + 1
+    else high = middle
+  }
+  return points[Math.max(low - 1, 0)]?.rate
 }
 
 export interface ValuePoint {
@@ -59,7 +72,7 @@ export function buildHistory(
   const holdings = codes.map((code) => ({
     sharesOn: createLookup(sharesByDate(trades.filter((trade) => trade.code === code))),
     priceOn: createLookup(prices.get(code) ?? []),
-    rateOn: /^[A-Z^]/.test(code) ? createLookup(rates) : () => ({ rate: 1 }),
+    rateOn: (date: string) => (isUsCode(code) ? (rateAt(rates, date) ?? 0) : 1),
   }))
 
   const flows = cashFlows(trades)
@@ -70,8 +83,7 @@ export function buildHistory(
     const value = holdings.reduce((sum, { sharesOn, priceOn, rateOn }) => {
       const shares = sharesOn(date)?.shares ?? 0
       const price = priceOn(date)
-      const rate = rateOn(date)?.rate ?? 0
-      return sum + (price ? shares * splitCloseOf(price) * rate : 0)
+      return sum + (price ? shares * splitCloseOf(price) * rateOn(date) : 0)
     }, 0)
     // 假日的交易算在下一個交易日
     let paid = 0

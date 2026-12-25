@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { SLOT_COLORS } from '../lib/colors.ts'
 import { monthsBefore } from '../lib/dates.ts'
-import { stockOf, type Directory } from '../lib/directory.ts'
+import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import { compareEtfs, startOf, type EtfSeries } from '../lib/etf.ts'
 import { directionOf, formatAxisNumber, formatGrowth } from '../lib/format.ts'
+import { comparablePart } from '../lib/performance.ts'
 import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import type { Stock } from '../lib/stocks.ts'
@@ -35,6 +36,7 @@ export function CompareSection({ stock, directory }: { stock: Stock; directory: 
   const others = compareWith.filter((code) => code !== stock.code).slice(0, MAX - 1)
   const codes = [stock.code, ...others]
   const { data, errors, loading, retry } = useSeries(codes)
+  useUsNames(codes, directory)
   const key = codes.join()
 
   // 顏色依加入的順序，還沒載入的先留著位置
@@ -70,7 +72,7 @@ export function CompareSection({ stock, directory }: { stock: Stock; directory: 
         values: RANGES.map(({ value }) => {
           const latest = item.prices.at(-1)!.date
           const from = monthsBefore(latest, value)
-          if (item.prices[0]!.date > from) return null
+          if (comparablePart(item.prices)[0]!.date > from) return null
           const line = compareEtfs([item], from).lines[0]!
           return (withDividends ? line.total : line.price).at(-1)!
         }),
@@ -154,7 +156,7 @@ export function CompareSection({ stock, directory }: { stock: Stock; directory: 
           />
           {shortenedBy && (
             <p className="muted note">
-              {shortenedBy.name}從 {shortenedBy.date} 才有股價，所以全部從這一天開始比較。
+              {shortenedBy.name}從 {shortenedBy.date} 才有完整的股價和還原資料，所以全部從這一天開始比較。
             </p>
           )}
           <DataTable

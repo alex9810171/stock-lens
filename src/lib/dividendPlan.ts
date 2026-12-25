@@ -1,7 +1,7 @@
 // 股利行事曆：即將除權息的日期，以及依最近一年配息估算的全年股利
 import { monthsBefore } from './dates.ts'
 import { dividendsBetween, type DividendRecord } from './dividends.ts'
-import { splitCloseOf } from './performance.ts'
+import { inCurrentShares } from './performance.ts'
 import type { DailyPrice } from './prices.ts'
 import type { UpcomingDividend } from './siteFiles.ts'
 
@@ -38,16 +38,13 @@ export function estimateAnnual(source: DividendSource): AnnualEstimate | null {
   const { code, shares, costTwd, rate, prices, dividends } = source
   const latest = prices.at(-1)
   if (!latest) return null
-  const ratios = new Map(prices.map((price) => [price.date, splitCloseOf(price) / price.close]))
-  const paid = dividendsBetween(dividends, monthsBefore(latest.date, 12), latest.date).filter(
-    ({ kind }) => kind === '息',
-  )
+  const recent = dividendsBetween(dividends, monthsBefore(latest.date, 12), latest.date)
+  const paid = inCurrentShares(recent, prices).filter(({ kind }) => kind === '息')
   const months = Array<number>(12).fill(0)
   let perShare = 0
   for (const { date, value } of paid) {
-    const adjusted = value * (ratios.get(date) ?? 1)
-    perShare += adjusted
-    months[Number(date.slice(5, 7)) - 1]! += adjusted * shares * rate
+    perShare += value
+    months[Number(date.slice(5, 7)) - 1]! += value * shares * rate
   }
   const amount = perShare * shares * rate
   return {

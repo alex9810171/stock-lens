@@ -40,8 +40,6 @@ const NAMES: Record<string, string> = {
 export const industryName = (code: string | undefined) =>
   code === undefined ? undefined : NAMES[code]
 
-export const INDUSTRY_CODES = Object.keys(NAMES)
-
 /**
  * 美股的產業分得很細（150 多種英文名稱），合併成大類，並盡量和台股使用相同的名稱。
  * 由上往下採用第一個符合的規則。

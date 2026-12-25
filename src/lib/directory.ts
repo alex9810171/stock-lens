@@ -96,5 +96,10 @@ export function useDirectory(withUs = false): Directory {
 /** 找不到時用代號當名稱，頁面仍然可以查詢股價 */
 export const stockOf = ({ find }: Directory, code: string): Stock => find(code) ?? unknownStock(code)
 
-export const needsUsNames = (codes: string[], { find }: Directory) =>
-  codes.some((code) => isUsCode(code) && !find(code))
+/** 有不認得的美股代號時，載入完整清單，才能顯示名稱 */
+export function useUsNames(codes: string[], { find }: Directory) {
+  const isMissing = codes.some((code) => isUsCode(code) && !find(code))
+  useEffect(() => {
+    if (isMissing) loadUs()
+  }, [isMissing])
+}

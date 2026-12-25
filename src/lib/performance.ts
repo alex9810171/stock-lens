@@ -8,6 +8,26 @@ export const splitCloseOf = (price: DailyPrice) => price.splitClose ?? price.clo
 /** 還原股利和分割的收盤價。沒有還原資料時退回只看股價 */
 export const totalCloseOf = (price: DailyPrice) => price.adjClose ?? splitCloseOf(price)
 
+/**
+ * 可以拿來比較報酬的部分：台股太早的股價沒有還原資料，不能和後面還原過的價格相比。
+ * 完全沒有還原資料時（例如紀錄沒有載入）維持原樣。
+ */
+export function comparablePart(prices: DailyPrice[]): DailyPrice[] {
+  if (prices.at(-1)?.adjClose === undefined) return prices
+  const start = prices.findIndex(({ adjClose }) => adjClose !== undefined)
+  return start > 0 ? prices.slice(start) : prices
+}
+
+/** 分割前的配息換算成現在的股數，才能加總或互相比較。除息日休市時用下一個交易日的比例 */
+export const inCurrentShares = (dividends: DividendRecord[], prices: DailyPrice[]): DividendRecord[] =>
+  dividends.map((row) => {
+    const price = prices.find(({ date }) => date >= row.date)
+    const ratio = price ? splitCloseOf(price) / price.close : 1
+    return ratio === 1
+      ? row
+      : { ...row, value: row.value * ratio, before: row.before * ratio, after: row.after * ratio }
+  })
+
 export type PeriodId = '1w' | '1m' | '3m' | '6m' | '1y'
 
 export const PERIODS: { id: PeriodId; label: string }[] = [
@@ -47,17 +67,18 @@ export function maxDrawdown(prices: DailyPrice[], startDate: string): number {
   return worst * 100
 }
 
-/** 近 1 年每股配息合計除以最新收盤價。配股不列入 */
+/**
+ * 近 1 年每股現金股利合計除以最新收盤價。
+ * 同一天除權又除息時，來源只有合計，分不出現金有多少，這時是 null。
+ */
 export function trailingYield(prices: DailyPrice[], dividends: DividendRecord[]): number | null {
   const latest = prices.at(-1)
   if (!latest) return null
-  const start = monthsBefore(latest.date, 12)
-  // 期間內有分割時，分割前的配息要換算成現在的股數
-  const byDate = new Map(prices.map((price) => [price.date, price]))
-  const total = dividendsBetween(dividends, start, latest.date).reduce((sum, { date, kind, value }) => {
-    if (kind === '權') return sum
-    const price = byDate.get(date)
-    return sum + value * (price ? splitCloseOf(price) / price.close : 1)
-  }, 0)
+  const recent = dividendsBetween(dividends, monthsBefore(latest.date, 12), latest.date)
+  if (recent.some(({ kind }) => kind === '權息')) return null
+  const total = inCurrentShares(recent, prices).reduce(
+    (sum, { kind, value }) => (kind === '息' ? sum + value : sum),
+    0,
+  )
   return (total / latest.close) * 100
 }

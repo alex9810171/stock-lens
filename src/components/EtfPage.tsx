@@ -30,7 +30,7 @@ import { useStore } from '../lib/storage.ts'
 import { useChartTheme } from '../lib/theme.ts'
 import { ETF_MONTHS, useEtfList } from '../lib/useEtfList.ts'
 import { useSeries } from '../lib/useSeries.ts'
-import { Assistant } from './Assistant.tsx'
+import { AssistantSlot } from './AssistantSlot.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
@@ -164,12 +164,12 @@ export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
                 ? '報酬含配息，假設在除息日用配息買回同一檔，不扣稅費。配息貢獻是含息報酬減去股價漲跌，單位是百分點。'
                 : '報酬只看股價。'}
               報酬以各自的幣別計算，沒有換算匯率。最大回落是近 1 年股價從高點跌到低點的幅度，有
-              * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 只列出已經存檔歷史資料的。過去表現不代表未來。
+              * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 列出已經存檔、成交金額較大的 40 檔，其他的在左側勾選後也會列入。過去表現不代表未來。
             </p>
           </div>
         </div>
       </main>
-      {asking && <Assistant topic={topic} open onClose={onCloseAssistant} />}
+      <AssistantSlot topic={topic} open={asking} onClose={onCloseAssistant} />
     </>
   )
 }
@@ -222,7 +222,7 @@ function CompareChart({ series, start, withDividends }: ChartProps) {
       />
       {shortenedBy && (
         <p className="muted note">
-          {shortenedBy.name}從 {shortenedBy.date} 才有股價，所以全部從這一天開始比較。
+          {shortenedBy.name}從 {shortenedBy.date} 才有完整的股價，所以全部從這一天開始比較。
         </p>
       )}
     </>

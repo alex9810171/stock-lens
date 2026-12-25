@@ -9,6 +9,9 @@ import { US_ETFS } from './usEtfs.ts'
 /** 美股 ETF 每檔要查詢 1 次，一開始只載入最常比較的幾檔，其他的勾選後才載入 */
 const FIRST_US = ['VOO', 'QQQ', 'VTI', 'VT', 'SCHD', 'VYM', 'SOXX', 'TLT', 'GLD']
 
+/** 台股 ETF 每檔要讀取整份歷史。只載入成交金額較大的，其他的勾選後才載入，手機也不會太慢 */
+const FIRST_TW = 40
+
 /** 圖表最長看 1 年，60 日均線需要再多 3 個月，多留 1 個月給連假 */
 export const ETF_MONTHS = 16
 
@@ -55,7 +58,12 @@ export function useEtfList({ find }: Directory, selected: (string | null)[]): Et
     const tw = [...new Set([...saved.tw, ...chosen])]
       .filter((code) => !isUsCode(code) && isTwEtf(code))
       .sort((a, b) => amountOf(b) - amountOf(a))
-      .map((code) => ({ code, name: find(code)?.name ?? code, market: 'tw' as const, loaded: true }))
+      .map((code, order) => ({
+        code,
+        name: find(code)?.name ?? code,
+        market: 'tw' as const,
+        loaded: order < FIRST_TW || chosen.includes(code),
+      }))
     const ready = new Set([...FIRST_US, ...saved.us, ...chosen])
     const names = new Map(US_ETFS)
     for (const code of chosen) if (isUsCode(code) && !names.has(code)) names.set(code, find(code)?.name ?? code)

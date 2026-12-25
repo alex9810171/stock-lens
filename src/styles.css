@@ -2019,12 +2019,35 @@ thead th {
   }
 
   .window {
-    gap: 8px;
-    padding-top: 9px;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .tabs {
+    margin-top: 2px;
+  }
+
+  .headline strong {
+    font-size: 1.25rem;
   }
 
   .stats {
     padding-block: 7px;
+  }
+
+  .chart,
+  .line-chart {
+    min-height: 180px;
+  }
+
+  .mini-chart {
+    min-height: 150px;
+  }
+
+  .window > .note,
+  .window > .notes ~ .note {
+    font-size: 0.75rem;
+    line-height: 1.4;
   }
 
   .row {
@@ -2054,7 +2077,7 @@ thead th {
     padding-left: 4px;
   }
 
-  .search {
+  .topbar .search {
     grid-row: 2;
     grid-column: 1 / -1;
   }

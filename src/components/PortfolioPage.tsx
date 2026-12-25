@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { portfolioTopic } from '../lib/aiTopics.ts'
 import { SLOT_COLORS } from '../lib/colors.ts'
 import { monthsBefore } from '../lib/dates.ts'
-import { stockOf, type Directory } from '../lib/directory.ts'
+import { stockOf, useUsNames, type Directory } from '../lib/directory.ts'
 import {
   directionOf,
   formatAmount,
@@ -33,7 +33,7 @@ import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { showToast } from '../lib/toast.ts'
 import { usePortfolio, type PortfolioSummary } from '../lib/usePortfolio.ts'
-import { Assistant } from './Assistant.tsx'
+import { AssistantSlot } from './AssistantSlot.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
@@ -69,6 +69,7 @@ type Editing = Trade | null | undefined
 export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }: Props) {
   const { benchmark, portfolioCurrency } = useStore(settings)
   const summary = usePortfolio(portfolio, [benchmark])
+  useUsNames(summary.positions.map(({ code }) => code), directory)
   const [editing, setEditing] = useState<Editing>(undefined)
   const [tab, setTab] = useState<'holdings' | 'analysis' | 'trades'>('holdings')
   const { total, rates, holdings } = summary
@@ -174,7 +175,7 @@ export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }
           />
         )}
       </main>
-      {asking && <Assistant topic={topic} open onClose={onCloseAssistant} />}
+      <AssistantSlot topic={topic} open={asking} onClose={onCloseAssistant} />
     </>
   )
 }

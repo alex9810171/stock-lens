@@ -1,4 +1,4 @@
-import { useId, useMemo, type PointerEvent } from 'react'
+import { useMemo, type PointerEvent } from 'react'
 import { niceTicks } from '../lib/ticks.ts'
 
 export interface LineSeries {
@@ -144,7 +144,6 @@ function Lines({ series, count, top, bottom }: {
   top: number
   bottom: number
 }) {
-  const id = useId()
   return useMemo(() => {
     const toPoints = (values: (number | null)[]): Point[][] => {
       const segments: Point[][] = []
@@ -162,7 +161,7 @@ function Lines({ series, count, top, bottom }: {
     }
     const path = (points: Point[]) => `M${points.map((point) => point.join(' ')).join('L')}`
     return (
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" key={id}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
         {series.map(({ key, color, values, withDividends, thin }) => {
           const price = toPoints(values)
           const total = withDividends ? toPoints(withDividends) : []
@@ -194,7 +193,7 @@ function Lines({ series, count, top, bottom }: {
         })}
       </svg>
     )
-  }, [series, count, top, bottom, id])
+  }, [series, count, top, bottom])
 }
 
 const round = (value: number) => Math.round(value * 100) / 100

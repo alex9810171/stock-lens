@@ -131,7 +131,8 @@ export function TradeDialog({ portfolio, directory, trade, code: initialCode, on
       case 'sell':
         if (!(shares > 0)) return '請填寫股數。'
         if (!(price >= 0)) return '請填寫價格。'
-        return { ...base, kind, shares, price, fee, tax }
+        // 買進沒有交易稅。先選賣出、填了稅再改成買進時，不能把那筆稅算進成本
+        return { ...base, kind, shares, price, fee, tax: kind === 'sell' ? tax : 0 }
       case 'cash':
         if (!(amount > 0)) return '請填寫股利金額。'
         if (tax > amount) return '扣稅不能超過股利金額。'
@@ -173,7 +174,8 @@ export function TradeDialog({ portfolio, directory, trade, code: initialCode, on
   )
 
   const isOrder = kind === 'buy' || kind === 'sell'
-  const costs = toNumber(valueOf('fee') || '0') + toNumber(valueOf('tax') || '0')
+  const costs =
+    toNumber(valueOf('fee') || '0') + (kind === 'sell' ? toNumber(valueOf('tax') || '0') : 0)
   const total = kind === 'buy' ? -(shares * price + costs) : kind === 'sell' ? shares * price - costs : amount - toNumber(valueOf('tax') || '0')
 
   return (

@@ -3,7 +3,7 @@ import { monthsBefore, todayInTaipei } from '../lib/dates.ts'
 import { dividendsBetween, type DividendRecord } from '../lib/dividends.ts'
 import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { unitOf } from '../lib/markets.ts'
-import { splitCloseOf, trailingYield } from '../lib/performance.ts'
+import { inCurrentShares, trailingYield } from '../lib/performance.ts'
 import type { DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
@@ -43,13 +43,12 @@ const US_YEARS = 10
 
 /** 每年的現金股利合計。分割前的金額換算成現在的股數，才能互相比較 */
 function byYear(records: DividendRecord[], prices: DailyPrice[]) {
-  const ratios = new Map(prices.map((price) => [price.date, splitCloseOf(price) / price.close]))
   const years = new Map<string, { cash: number; count: number; hasStock: boolean }>()
-  for (const { date, kind, value } of records) {
+  for (const { date, kind, value } of inCurrentShares(records, prices)) {
     const key = date.slice(0, 4)
     const year = years.get(key) ?? { cash: 0, count: 0, hasStock: false }
     years.set(key, {
-      cash: year.cash + (kind === '權' ? 0 : value * (ratios.get(date) ?? 1)),
+      cash: year.cash + (kind === '權' ? 0 : value),
       count: year.count + 1,
       hasStock: year.hasStock || kind !== '息',
     })

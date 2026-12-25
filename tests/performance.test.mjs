@@ -6,7 +6,13 @@ import {
   unexplainedHalts,
   withAdjustedCloses,
 } from '../src/lib/dividends.ts'
-import { maxDrawdown, returnSince, trailingYield } from '../src/lib/performance.ts'
+import {
+  comparablePart,
+  inCurrentShares,
+  maxDrawdown,
+  returnSince,
+  trailingYield,
+} from '../src/lib/performance.ts'
 import { toAdjusted } from '../src/lib/prices.ts'
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
@@ -100,6 +106,24 @@ test('殖利率把分割前的配息換算成現在的股數，不計算配股',
   // 分割前每股配 5 元，相當於現在的 1.25 元
   near(trailingYield(adjusted, dividends), (1.25 / 30) * 100)
   near(trailingYield(adjusted, [{ ...dividends[0], kind: '權' }]), 0)
+  // 同一天除權又除息，分不出現金有多少
+  assert.equal(trailingYield(adjusted, [{ ...dividends[0], kind: '權息' }]), null)
+})
+
+test('配息換算成現在的股數，除息日休市時用下一個交易日', () => {
+  const adjusted = withAdjustedCloses(prices, dividends, splits)
+  const [before, after] = inCurrentShares(
+    [{ ...dividends[0], date: '2026-02-28' }, { ...dividends[0], date: '2026-12-01' }],
+    adjusted,
+  )
+  near(before.value, 1.25)
+  near(after.value, 5)
+})
+
+test('比較報酬時略過沒有還原資料的早期股價', () => {
+  const early = [price('2001-01-02', 10), price('2026-01-02', 100, { adjClose: 95 })]
+  assert.deepEqual(comparablePart(early).map(({ date }) => date), ['2026-01-02'])
+  assert.equal(comparablePart(prices), prices)
 })
 
 test('由美股還原價推算除息日和金額', () => {

@@ -116,6 +116,10 @@ export function isRestated(old: Row[], fresh: Row[]): boolean {
   })
 }
 
+/** Windows 不能用裝置名稱當檔名，但 PRN 是真的美股代號，所以加上底線 */
+const fileName = (id: string) =>
+  /^(CON|PRN|AUX|NUL|COM\d|LPT\d)$/.test(id) ? `${id}_` : id || 'all'
+
 export function createFinmindCache({ folder, usage, fetch = globalThis.fetch, now = Date.now }: Tools) {
   // 同時要求相同的資料時，只查詢一次
   const running = new Map<string, Promise<CachedRows>>()
@@ -161,7 +165,7 @@ export function createFinmindCache({ folder, usage, fetch = globalThis.fetch, no
 
   async function load(dataset: string, id: string, startDate: string): Promise<CachedRows> {
     const rule = RULES[dataset]!
-    const file = join(folder, dataset, `${id || 'all'}.json`)
+    const file = join(folder, dataset, `${fileName(id)}.json`)
     const cached = await readFile(file, 'utf8')
       .then((text) => JSON.parse(text) as CacheFile)
       .catch(() => null)

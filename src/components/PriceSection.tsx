@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { BAR_NAMES, BAR_SIZES, barIndexOf, toBars } from '../lib/bars.ts'
 import { AVERAGES } from '../lib/colors.ts'
 import { monthsBefore, periodLabel } from '../lib/dates.ts'
-import { dividendsBetween } from '../lib/dividends.ts'
+import { dividendsBetween, type DividendRecord } from '../lib/dividends.ts'
 import {
   directionOf,
   formatChange,
@@ -15,7 +15,7 @@ import { trailingEps } from '../lib/fundamentals.ts'
 import { HISTORY_MONTHS } from '../lib/history.ts'
 import { bollinger, macd, rsi, stochastic } from '../lib/indicators.ts'
 import { lotSizeOf, unitOf } from '../lib/markets.ts'
-import { maxDrawdown, periodStart, returnSince } from '../lib/performance.ts'
+import { inCurrentShares, maxDrawdown, periodStart, returnSince } from '../lib/performance.ts'
 import {
   changePercent,
   movingAverage,
@@ -65,6 +65,7 @@ const INDICATOR_LABELS: Record<IndicatorId, string> = {
 }
 
 const TABLE_DAYS = 60
+const NO_DIVIDENDS: DividendRecord[] = []
 const FIRST = 'var(--average-1)'
 const SECOND = 'var(--average-2)'
 const BAND = 'var(--band)'
@@ -168,7 +169,8 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
   const panes = useMemo(() => indicators.map(({ pane }) => pane), [indicators])
 
   const { state: dividendState } = sources.dividends
-  const dividends = dividendState.status === 'ready' ? dividendState.data : []
+  // 沒有資料時要用同一個空陣列，否則每次移動游標都會重建整張圖
+  const dividends = dividendState.status === 'ready' ? dividendState.data : NO_DIVIDENDS
   const marks = useMemo(
     () =>
       options.dividends
@@ -295,7 +297,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
           {noteOf(stock, useAdjusted ? prices[0]!.date : null)}
           {bars[firstVisible]!.from < listedOn &&
             `${listedOn} 以前是興櫃，沒有開盤價，K 線只畫出高低價和收盤價。`}
-          {options.dividends && describeDividends(dividends, rangeStart, latest.date, unit, stock)}
+          {options.dividends && describeDividends(dividends, original, rangeStart, stock)}
         </>
       }
     />
@@ -313,18 +315,29 @@ function noteOf({ market }: Stock, adjustedFrom: string | null): string {
     : `${candle}股價未還原，除權息或分割時會跳空。`
 }
 
+/** 這段期間的除權息。同一天除權又除息的金額包含配股，不加進現金合計 */
 function describeDividends(
-  dividends: Parameters<typeof dividendsBetween>[0],
+  dividends: DividendRecord[],
+  prices: DailyPrice[],
   start: string,
-  end: string,
-  unit: string,
-  { market }: Stock,
+  { code, market }: Stock,
 ): string {
-  const cash = dividendsBetween(dividends, start, end).filter(({ kind }) => kind !== '權')
-  if (cash.length === 0) return ''
+  const shown = dividendsBetween(dividends, start, prices.at(-1)!.date)
+  if (shown.length === 0) return ''
+  const cash = inCurrentShares(shown, prices).filter(({ kind }) => kind === '息')
   const total = cash.reduce((sum, { value }) => sum + value, 0)
-  const approximate = market === 'us' ? '，由還原價推算，是近似值' : ''
-  return `虛線是除權息日，這段期間除息 ${cash.length} 次，合計 ${formatPrice(total)} ${unit}${approximate}。`
+  const others = shown.length - cash.length
+  const isSplit = cash.some(({ value }, index) => value !== shown.filter(({ kind }) => kind === '息')[index]!.value)
+  return [
+    '虛線是除權息日。',
+    cash.length > 0 &&
+      `這段期間除息 ${cash.length} 次，合計 ${formatPrice(total)} ${unitOf(code)}${
+        market === 'us' ? '，由還原價推算，是近似值' : isSplit ? '（已換算成分割後的股數）' : ''
+      }。`,
+    others > 0 && `另有除權或權息 ${others} 次。`,
+  ]
+    .filter(Boolean)
+    .join('')
 }
 
 /** 比較少用的顯示項目 */

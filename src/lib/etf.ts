@@ -4,6 +4,8 @@ import { monthsBefore } from './dates.ts'
 import { dividendsBetween, type DividendRecord } from './dividends.ts'
 import { formatGrowth } from './format.ts'
 import {
+  comparablePart,
+  inCurrentShares,
   maxDrawdown,
   PERIODS,
   periodStart,
@@ -67,7 +69,9 @@ export interface Comparison {
 
 /** 幾檔從同一天開始比較。其中一個市場休市時，沿用前一個交易日的收盤價 */
 export function compareEtfs(series: EtfSeries[], startDate: string): Comparison {
-  const available = series.filter(({ prices }) => prices.length > 0)
+  const available = series
+    .filter(({ prices }) => prices.length > 0)
+    .map((item) => ({ ...item, prices: comparablePart(item.prices) }))
   if (available.length === 0) return { dates: [], lines: [] }
   const youngest = available.reduce((a, b) => (b.prices[0]!.date > a.prices[0]!.date ? b : a))
   const first = youngest.prices[0]!.date
@@ -136,7 +140,9 @@ export function alignCharts(series: EtfSeries[], startDate: string, periods: num
 /** 這段期間（不含起始日）的現金配息次數和合計 */
 export function paidDividends({ prices, dividends }: EtfSeries, startDate: string) {
   const latest = prices.at(-1)?.date ?? startDate
-  const paid = dividendsBetween(dividends, startDate, latest).filter(({ kind }) => kind !== '權')
+  const paid = inCurrentShares(dividendsBetween(dividends, startDate, latest), prices).filter(
+    ({ kind }) => kind !== '權',
+  )
   return { count: paid.length, amount: paid.reduce((sum, { value }) => sum + value, 0) }
 }
 

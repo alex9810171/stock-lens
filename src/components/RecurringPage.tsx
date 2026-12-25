@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { SLOT_COLORS } from '../lib/colors.ts'
 import { monthsBefore, todayInTaipei } from '../lib/dates.ts'
 import { stockOf, type Directory } from '../lib/directory.ts'
-import { directionOf, formatAmount, formatGrowth, formatMoney } from '../lib/format.ts'
+import { directionOf, formatAmount, formatGrowth, formatAxisMoney } from '../lib/format.ts'
 import { isUsCode } from '../lib/markets.ts'
 import { simulate, type PlanItem } from '../lib/recurring.ts'
 import { settings, updateSettings } from '../lib/settings.ts'
@@ -222,7 +222,7 @@ function Plan({ title, targets, directory }: {
             label="定期定額和一次投入的市值走勢，結果在下方的表格"
             dates={dates}
             series={lines}
-            formatAxis={formatMoney}
+            formatAxis={formatAxisMoney}
             selected={selected}
             onSelect={setSelected}
           />

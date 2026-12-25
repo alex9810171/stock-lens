@@ -36,7 +36,7 @@ after(() => rm(folder, { recursive: true }))
 /** 只有本機版才能有的程式：美股、投資組合、本機資料服務，以及沒有授權公開的資料 */
 const LOCAL_ONLY = {
   美股資料: ['USStockPrice', 'USStockInfo', 'Vanguard'],
-  定期定額試算: ['每月投入'],
+  定期定額試算和股利行事曆: ['每月投入', '全年股利'],
   投資組合: ['stock-lens:portfolios', '記錄交易', '未實現損益', 'XIRR'],
   本機資料服務: ['/api/finmind', '/api/portfolio', '/api/saved'],
   需要授權的資料: [

@@ -7,7 +7,7 @@ import { StockSearch } from './components/StockSearch.tsx'
 import { ToastView } from './components/Toast.tsx'
 import { useDataProblem } from './lib/dataStatus.ts'
 import { stockOf, useDirectory } from './lib/directory.ts'
-import { EtfPage, PortfolioHome, RecurringPage } from './lib/localPages.tsx'
+import { DividendPage, EtfPage, PortfolioHome, RecurringPage } from './lib/localPages.tsx'
 import { isUsCode } from './lib/markets.ts'
 import { modeOf, parseRoute, routeTo } from './lib/route.ts'
 import { settings, updateSettings } from './lib/settings.ts'
@@ -142,6 +142,7 @@ export function App() {
           <Suspense fallback={<main className="stage" />}>
             {route.page === 'home' && <HomePage directory={directory} />}
             {route.page === 'screener' && <ScreenerPage directory={directory} />}
+            {route.page === 'dividends' && DividendPage && <DividendPage directory={directory} />}
             {route.page === 'recurring' && RecurringPage && <RecurringPage directory={directory} />}
             {route.page === 'etf' && EtfPage && <EtfPage {...pageProps} />}
             {route.page === 'portfolio' && PortfolioHome && <PortfolioHome {...pageProps} />}

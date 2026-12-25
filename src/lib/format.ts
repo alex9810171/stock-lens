@@ -64,8 +64,25 @@ export const formatAxisCount = (count: number) => {
 /** 金額，依大小使用億或萬 */
 export const formatMoney = (value: number) => {
   const size = Math.abs(value)
-  const text = size >= 1e8 ? `${compact.format(size / 1e8)} 億` : `${integer.format(size / 1e4)} 萬`
+  const text =
+    size >= 1e8
+      ? `${compact.format(size / 1e8)} 億`
+      : size >= 1e4
+        ? `${integer.format(size / 1e4)} 萬`
+        : integer.format(size)
   return size === 0 ? '0' : `${value < 0 ? '−' : ''}${text}`
+}
+
+/** 座標軸上的金額。相鄰刻度的差距可能不到 1 萬，所以保留小數 */
+export const formatAxisMoney = (value: number) => {
+  const size = Math.abs(value)
+  const text =
+    size >= 1e8
+      ? `${compact.format(size / 1e8)} 億`
+      : size >= 1e4
+        ? `${compact.format(size / 1e4)} 萬`
+        : integer.format(size)
+  return `${value < 0 ? '−' : ''}${text}`
 }
 
 export const formatAxisNumber = (value: number) => compact.format(value).replace('-', '−')

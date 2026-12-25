@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { daysBefore } from '../src/lib/dates.ts'
 import {
   formatAxisCount,
+  formatAxisMoney,
   formatGrowth,
   formatMoney,
   formatMonth,
@@ -79,6 +80,9 @@ test('顯示格式', () => {
   assert.equal(formatNetLots(-12480000), '−12,480')
   assert.equal(formatNetLots(-300), '0')
   assert.equal(formatAxisCount(-25000), '−2.5萬')
+  // 刻度間隔不到 1 萬時，文字不能重複
+  assert.deepEqual([0, 5000, 10_000, 15_000, -2e8].map(formatAxisMoney), ['0', '5,000', '1 萬', '1.5 萬', '−2 億'])
+  assert.equal(formatMoney(5000), '5,000')
   assert.equal(formatGrowth(-8.5), '−8.50%')
   assert.equal(formatGrowth(null), '—')
   assert.equal(formatMonth('2026-01'), '2026 年 1 月')

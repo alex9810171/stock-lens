@@ -35,7 +35,7 @@ test('記得從哪個畫面點進來，左側維持原本的清單', () => {
 })
 
 test('公開版的網址不能打開美股、ETF 表現和投資組合', () => {
-  for (const hash of ['#AAPL', '#/etf', '#/portfolio', '#/recurring']) {
+  for (const hash of ['#AAPL', '#/etf', '#/portfolio', '#/recurring', '#/dividends']) {
     assert.deepEqual(parseRoute(hash, false), { page: 'home' }, hash)
   }
   assert.equal(parseRoute('#0050?from=portfolio', false).from, undefined)

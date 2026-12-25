@@ -22,10 +22,11 @@ import {
 } from '../lib/marketFile.ts'
 import { loadQuotesFile, useQuotes } from '../lib/quotes.ts'
 import { routeTo } from '../lib/route.ts'
-import type { MarketFile, QuotesFile, UpcomingDividend } from '../lib/siteFiles.ts'
+import type { MarketFile, QuotesFile } from '../lib/siteFiles.ts'
 import { IS_LOCAL } from '../lib/source.ts'
 import { marketLabel } from '../lib/stocks.ts'
 import { useStore } from '../lib/storage.ts'
+import { describeUpcoming } from '../lib/upcoming.ts'
 import { useRates } from '../lib/useRates.ts'
 import { activeList, watchlists } from '../lib/watchlists.ts'
 import { stockOf } from '../lib/directory.ts'
@@ -263,15 +264,6 @@ function Sectors({ market }: { market: MarketFile | null }) {
 
 const UPCOMING_LIMIT = 40
 
-function describeUpcoming({ cash, stock, rights }: UpcomingDividend): string {
-  const parts = [
-    cash !== null && `現金 ${Number(cash.toFixed(4))} 元`,
-    stock !== null && `配股 ${Number((stock * 1000).toFixed(2))} 股／張`,
-    rights !== null && '現金增資',
-  ].filter((part) => part !== false)
-  return parts.join('、') || '尚未公告'
-}
-
 function Upcoming({ market, directory }: { market: MarketFile | null; directory: Directory }) {
   const today = todayInTaipei()
   // 名單包含已經除權息的，只列今天以後，而且網站查得到的股票
@@ -280,6 +272,11 @@ function Upcoming({ market, directory }: { market: MarketFile | null; directory:
     <section className="card" aria-label="即將除權息">
       <div className="card-head">
         <h2>即將除權息</h2>
+        {IS_LOCAL && (
+          <a className="link" href="#/dividends">
+            我的股利行事曆
+          </a>
+        )}
       </div>
       {rows.length === 0 ? (
         <p className="muted">{market ? '目前沒有公告' : '載入中…'}</p>

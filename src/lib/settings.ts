@@ -22,6 +22,11 @@ export interface Settings {
   /** 個股頁「比較」分頁的其他股票和期間 */
   compareWith: string[]
   compareMonths: number
+  /** 定期定額試算的標的：代號，或 portfolio:編號 */
+  planTarget: string
+  planMonthly: number
+  /** 開始日期。空字串代表 5 年前 */
+  planStart: string
   /** 自選股的排列方式 */
   watchSort: 'custom' | 'change' | 'code'
   /** 正在看的投資組合 */
@@ -58,6 +63,13 @@ export function parseSettings(value: unknown): Settings {
       ? saved.compareWith.filter((code) => typeof code === 'string').slice(0, 4)
       : ['0050'],
     compareMonths: oneOf(MONTH_CHOICES, saved.compareMonths, 6),
+    planTarget: typeof saved.planTarget === 'string' && saved.planTarget ? saved.planTarget : '0050',
+    planMonthly:
+      typeof saved.planMonthly === 'number' && saved.planMonthly >= 0 ? saved.planMonthly : 10_000,
+    planStart:
+      typeof saved.planStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.planStart)
+        ? saved.planStart
+        : '',
     watchSort: oneOf(['custom', 'change', 'code'], saved.watchSort, 'custom'),
     portfolio: typeof saved.portfolio === 'string' ? saved.portfolio : null,
     portfolioMonths: oneOf([...MONTH_CHOICES, 0], saved.portfolioMonths, 6),

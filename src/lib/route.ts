@@ -48,6 +48,7 @@ export type Route =
   | { page: 'screener' }
   | { page: 'etf' }
   | { page: 'portfolio' }
+  | { page: 'recurring' }
 
 export type Mode = 'home' | 'tw' | 'us' | 'etf' | 'portfolio'
 
@@ -57,6 +58,7 @@ export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
   if (path === '/screener') return { page: 'screener' }
   if (isLocal && path === '/etf') return { page: 'etf' }
   if (isLocal && path === '/portfolio') return { page: 'portfolio' }
+  if (isLocal && path === '/recurring') return { page: 'recurring' }
 
   const [first = '', name] = path.split('/')
   const code = first.startsWith('/') ? '' : decodeURIComponent(first).toUpperCase()
@@ -80,7 +82,7 @@ export const routeTo = (
 
 /** 左側四個按鈕中，目前是哪一個 */
 export function modeOf(route: Route): Mode {
-  if (route.page === 'screener') return 'home'
+  if (route.page === 'screener' || route.page === 'recurring') return 'home'
   if (route.page !== 'stock') return route.page
   return route.from ?? (isUsCode(route.code) ? 'us' : 'tw')
 }

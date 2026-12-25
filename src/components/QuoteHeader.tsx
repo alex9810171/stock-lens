@@ -4,6 +4,8 @@ import { directionOf, formatChange, formatPrice } from '../lib/format.ts'
 import { QuickTrade } from '../lib/localPages.tsx'
 import { CURRENCY_NAMES, currencyOf } from '../lib/markets.ts'
 import { changePercent, type DailyPrice } from '../lib/prices.ts'
+import { updateSettings } from '../lib/settings.ts'
+import { IS_LOCAL } from '../lib/source.ts'
 import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
 import { externalLinks } from '../lib/externalLinks.ts'
@@ -51,7 +53,17 @@ export function QuoteHeader({ stock, source: { state }, from, directory }: Props
             <QuickTrade code={stock.code} directory={directory} />
           </Suspense>
         )}
-        <Menu label={<Icon name="more" />} title="在其他網站看新聞和即時報價" iconOnly>
+        <Menu label={<Icon name="more" />} title="試算，或在其他網站看新聞和即時報價" iconOnly>
+          {IS_LOCAL && (
+            <a
+              className="menu-item"
+              href="#/recurring"
+              data-closes-menu=""
+              onClick={() => updateSettings({ planTarget: stock.code })}
+            >
+              定期定額試算
+            </a>
+          )}
           <p className="menu-title">在其他網站查看</p>
           {externalLinks(stock).map(({ name, url }) => (
             <a key={name} className="menu-item" href={url} target="_blank" rel="noreferrer">

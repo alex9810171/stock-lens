@@ -7,6 +7,7 @@ import {
   renamePortfolio,
 } from '../lib/portfolioActions.ts'
 import { portfolioStore } from '../lib/portfolioStore.ts'
+import { updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { showToast } from '../lib/toast.ts'
 import { Dialog } from './Dialog.tsx'
@@ -21,6 +22,14 @@ export function PortfolioMenu({ portfolio }: { portfolio: Portfolio }) {
       <Menu label="更多 ▾">
         <MenuButton onClick={() => setDialog('rename')}>重新命名</MenuButton>
         <MenuButton onClick={() => setDialog('fees')}>手續費設定</MenuButton>
+        <MenuButton
+          onClick={() => {
+            updateSettings({ planTarget: `portfolio:${portfolio.id}` })
+            location.hash = '#/recurring'
+          }}
+        >
+          定期定額試算
+        </MenuButton>
         <hr />
         <MenuButton onClick={exportPortfolios}>匯出全部組合</MenuButton>
         <ImportButton />

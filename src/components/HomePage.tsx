@@ -61,6 +61,11 @@ export function HomePage({ directory }: { directory: Directory }) {
           <a className="button" href="#/screener">
             選股
           </a>
+          {IS_LOCAL && (
+            <a className="button" href="#/recurring">
+              定期定額試算
+            </a>
+          )}
         </div>
       </div>
       <div className="view home">

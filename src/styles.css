@@ -1226,6 +1226,38 @@ thead th {
   padding-left: 2px;
 }
 
+/* 定期定額試算 */
+.plan-target,
+.plan-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.plan-target .search {
+  flex: 1 1 220px;
+  max-width: 320px;
+  margin: 0;
+}
+
+.plan-target .search input {
+  height: 38px;
+  background: var(--soft);
+}
+
+.plan-target .search > .icon {
+  top: 9px;
+}
+
+.plan-form .field {
+  flex: 0 1 230px;
+}
+
+.plan-form .choices {
+  align-self: end;
+}
+
 /* 選股條件 */
 .screener {
   display: grid;

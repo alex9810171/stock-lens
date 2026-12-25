@@ -9,6 +9,12 @@ export const EtfPanel = import.meta.env.DEV
   ? lazy(() => import('../components/EtfPanel.tsx').then((module) => ({ default: module.EtfPanel })))
   : null
 
+export const RecurringPage = import.meta.env.DEV
+  ? lazy(() =>
+      import('../components/RecurringPage.tsx').then((module) => ({ default: module.RecurringPage })),
+    )
+  : null
+
 export const PortfolioHome = import.meta.env.DEV
   ? lazy(() =>
       import('../components/PortfolioHome.tsx').then((module) => ({ default: module.PortfolioHome })),

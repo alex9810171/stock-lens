@@ -122,6 +122,27 @@ test('已存檔的歷史資料直接使用，只向 FinMind 查詢之後的新�
   ])
 })
 
+test('累積的資料補齊存檔之後的每個交易日時，不必再查詢', async () => {
+  const request = ['2330', '2026-12-01', true]
+  const files = { twse: file, history: { prices: [['2026-12-21']] } }
+  const daily = (finmind) => ({ ...source(finmind), isDaily: true })
+  const days = ['2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']
+  const complete = await loadRows(daily(never), files, request, true, days)
+  assert.deepEqual(summary(complete), ['21 存檔', '22 累積', '23 累積', '24 累積'])
+
+  let queries = 0
+  const count = async () => {
+    queries += 1
+    return []
+  }
+  // 少了一天、不知道存檔之後有哪些交易日，或不是每日資料時仍然要查
+  await loadRows(daily(count), files, request, true, [...days, '2026-12-28'])
+  await loadRows(daily(count), files, request, true, days.slice(2))
+  await loadRows(daily(count), files, request, true, [])
+  await loadRows(source(count), files, request, true, days)
+  assert.equal(queries, 4)
+})
+
 test('月份資料從已存檔的最後一個月查起', async () => {
   const revenue = {
     saved: () => [{ month: '2026-10' }, { month: '2026-11' }],

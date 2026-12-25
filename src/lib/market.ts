@@ -45,6 +45,7 @@ import { HISTORY_MONTHS } from './history.ts'
 import type { InstitutionalDay } from './institutional.ts'
 import { loadUsModule } from './localOnly.ts'
 import type { MarginDay } from './margin.ts'
+import { loadMarketFile } from './marketFile.ts'
 import { isUsCode } from './markets.ts'
 import { toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
 import { IS_LOCAL, USES_FINMIND } from './source.ts'
@@ -83,6 +84,8 @@ export interface Source<T> {
   finmind: (code: string, startDate: string) => Promise<T[]>
   /** 每筆資料的日期或月份 */
   periodOf: (row: T) => string
+  /** 開放資料每個交易日都有。存檔加上累積的資料沒有缺少任何一天時，不必再查詢 */
+  isDaily?: boolean
 }
 
 /** 兩邊都有的日期採用 FinMind，累積的資料補上 FinMind 沒有的日期和欄位（例如去年同月營收） */
@@ -98,11 +101,23 @@ export interface LocalFiles {
   history: HistoryFile | null
 }
 
+/** 存檔之後的每個交易日，累積的資料都有了 */
+function isUpToDate(lastSaved: string, dates: Set<string>, tradingDays: string[]): boolean {
+  const [first] = tradingDays
+  // 交易日清單要從存檔之前開始，才知道中間有沒有缺
+  return (
+    first !== undefined &&
+    first <= lastSaved &&
+    tradingDays.every((day) => day <= lastSaved || dates.has(day))
+  )
+}
+
 export async function loadRows<T>(
-  { stored, saved, finmind, periodOf }: Source<T>,
+  { stored, saved, finmind, periodOf, isDaily }: Source<T>,
   { twse, history }: LocalFiles,
   [code, startDate, withHistory]: Parameters<Loader<T>>,
   usesFinmind = USES_FINMIND,
+  tradingDays: string[] = [],
 ): Promise<Loaded<T> | null> {
   const inRange = (rows: T[]) =>
     rows.filter((row) => periodOf(row) >= startDate.slice(0, periodOf(row).length))
@@ -116,6 +131,9 @@ export async function loadRows<T>(
   // 已存檔的部分不必再查，只查最後一筆之後的新資料。月份補成該月一日
   const lastSaved = past.at(-1)
   const from = lastSaved ? periodOf(lastSaved).padEnd(10, '-01') : startDate
+  if (isDaily && lastSaved && isUpToDate(from, new Set(local.map(periodOf)), tradingDays)) {
+    return { rows: local }
+  }
   try {
     return { rows: mergeRows(await finmind(code, from), local, periodOf) }
   } catch (error) {
@@ -129,6 +147,12 @@ export async function loadRows<T>(
   }
 }
 
+/** 大盤有收盤價的日子就是交易日，上市和上櫃相同 */
+const loadTradingDays = () =>
+  loadMarketFile()
+    .then(({ twse }) => twse.map(([date]) => date))
+    .catch((): string[] => [])
+
 const createLoader =
   <T>(source: Source<T>, usesFinmind = USES_FINMIND): Loader<T> =>
   async (...request) => {
@@ -137,14 +161,16 @@ const createLoader =
       return loadRows(source, { twse, history: null }, request, false)
     }
     // 還有 FinMind 可以用，檔案載入失敗時不必停下來
-    const [twse, history] = await Promise.all([
+    const [twse, history, tradingDays] = await Promise.all([
       loadStockFile(request[0]).catch(() => null),
       IS_LOCAL ? loadHistoryFile(request[0]).catch(() => null) : null,
+      source.isDaily && IS_LOCAL ? loadTradingDays() : [],
     ])
-    return loadRows(source, { twse, history }, request)
+    return loadRows(source, { twse, history }, request, true, tradingDays)
   }
 
 const loadPriceRecords = createLoader<PriceRecord>({
+  isDaily: true,
   stored: storedPrices,
   saved: savedPrices,
   finmind: fetchPrices,
@@ -167,6 +193,7 @@ export const loadPrices: Loader<DailyPrice> = async (...request) => {
 }
 
 export const loadValuations = createLoader<Valuation>({
+  isDaily: true,
   stored: storedValuations,
   saved: savedValuations,
   finmind: fetchValuations,

@@ -6,8 +6,10 @@ import {
   parseMonthlyRevenue,
   parsePrices,
   parseQuarterlyEps,
+  parseRates,
   parseValuations,
 } from '../src/lib/finmind.ts'
+import { parseUsPrices, parseUsStocks } from '../src/lib/finmindUs.ts'
 import { toDailyPrices } from '../src/lib/prices.ts'
 
 const parseDailyPrices = (rows) => toDailyPrices(parsePrices(rows))
@@ -141,4 +143,48 @@ test('法人合併成外資、投信、自營商', () => {
     ]),
     [{ date: '2026-12-24', foreign: 7, trust: -5, dealer: -2, total: 0 }],
   )
+})
+
+test('美股清單只留還在交易的，指數和 ETF 使用好讀的名稱', () => {
+  const row = (code, name, subsector, date = '2026-12-25') => ({
+    date,
+    stock_id: code,
+    stock_name: name,
+    Subsector: subsector,
+  })
+  const stocks = parseUsStocks([
+    row('AAPL', 'Apple Inc. Common Stock', 'Computer Manufacturing'),
+    row('AAPL', 'Apple Old', 'Old', '2026-12-01'),
+    row('GOOGL', 'Alphabet Inc. Class A Common Stock', 'Software'),
+    row('VOO', 'Vanguard S&P 500 ETF', 'ETF'),
+    row('XYZ', 'Some Trust ETF', 'ETF'),
+    row('GONE', 'Delisted Inc.', 'n/a', '2019-01-10'),
+    row('^GSPC', 'sp500', '', '2019-01-10'),
+  ])
+  const find = (code) => stocks.find((stock) => stock.code === code)
+  assert.deepEqual(find('AAPL'), {
+    code: 'AAPL',
+    name: 'Apple Inc.',
+    market: 'us',
+    kind: 'stock',
+    industry: 'Computer Manufacturing',
+  })
+  assert.equal(find('GOOGL').name, 'Alphabet Inc. Class A')
+  assert.deepEqual([find('VOO').name, find('VOO').kind], ['Vanguard S&P 500', 'etf'])
+  assert.equal(find('XYZ').kind, 'etf')
+  assert.equal(find('GONE'), undefined)
+  assert.equal(find('^GSPC').name, 'S&P 500 指數')
+})
+
+test('美股漲跌用前一天收盤價計算，並保留還原價', () => {
+  const day = (date, Close, Adj_Close) => ({ date, Open: 1, High: 2, Low: 1, Close, Adj_Close, Volume: 5 })
+  const rows = parseUsPrices([day('2026-12-23', 100, 99), day('2026-12-24', 103, 103)])
+  assert.deepEqual(rows.map(({ change, adjClose }) => [change, adjClose]), [[0, 99], [3, 103]])
+})
+
+test('匯率取即期買賣的中間價，沒有報價的日子略過', () => {
+  const rate = (date, buy, sell) => ({ date, spot_buy: buy, spot_sell: sell })
+  assert.deepEqual(parseRates([rate('2006-01-02', 0, 0), rate('2026-12-24', 32.995, 33.095)]), [
+    { date: '2026-12-24', rate: 33.045 },
+  ])
 })

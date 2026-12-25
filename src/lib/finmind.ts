@@ -1,4 +1,7 @@
 // FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 和 scripts/save-history.ts 會使用。
+import { createCache } from './cache.ts'
+import { ReportedError, reportProblem } from './dataStatus.ts'
+import type { DividendRecord, SplitRecord } from './dividends.ts'
 import {
   quarterIndex,
   type EpsRecord,
@@ -6,36 +9,53 @@ import {
   type Valuation,
 } from './fundamentals.ts'
 import type { InstitutionalDay } from './institutional.ts'
+import type { RatePoint } from './portfolioHistory.ts'
 import type { PriceRecord } from './prices.ts'
+import { IS_LOCAL } from './source.ts'
+import type { MarginDay } from './margin.ts'
+import type { BalanceSheet, IncomeStatement } from './statements.ts'
 
 const API = 'https://api.finmindtrade.com/api/v4/data'
 
-// 同一次瀏覽期間不重複查詢，節省每小時 300 次的額度。
-// 存的是 Promise，所以同時發出的相同查詢也只會送出一次。
-const cache = new Map<string, Promise<unknown[]>>()
+/** 本機版改由開發伺服器查詢並存檔，見 scripts/local-service.ts */
+const LOCAL_API = '/api/finmind'
 
-function requestOnce(url: string): Promise<unknown[]> {
-  let rows = cache.get(url)
-  if (!rows) {
-    rows = requestRows(url)
-    cache.set(url, rows)
-    // 失敗的結果不保留，按「重新載入」時才會再查詢
-    rows.catch(() => cache.delete(url))
-  }
-  return rows
-}
+// 同一次瀏覽期間不重複查詢，節省每小時 300 次的額度
+const cached = createCache<unknown[]>()
+const requestOnce: RequestRows = (url) =>
+  cached(url, () => (IS_LOCAL ? requestLocal(url.replace(API, LOCAL_API)) : requestRows(url)))
 
 /** 送出查詢並取得資料。網頁使用 requestOnce，批次下載時改用會控制速度的版本。 */
 export type RequestRows = (url: string) => Promise<unknown[]>
 
-function fetchRows<Row>(
+/** code 留空代表整個市場 */
+export function fetchRows<Row>(
   dataset: string,
   code: string,
   startDate: string,
   request: RequestRows = requestOnce,
 ): Promise<Row[]> {
-  const url = `${API}?${new URLSearchParams({ dataset, data_id: code, start_date: startDate })}`
-  return request(url) as Promise<Row[]>
+  const query = { dataset, ...(code && { data_id: code }), start_date: startDate }
+  return request(`${API}?${new URLSearchParams(query)}`) as Promise<Row[]>
+}
+
+/** 向本機資料服務查詢。查詢次數用完但有存檔時，仍然會拿到資料，並在畫面上方說明原因 */
+async function requestLocal(url: string): Promise<unknown[]> {
+  const response = await fetch(url).catch((error: unknown) => {
+    throw new Error('連不到本機資料服務，請確認 start.cmd 的視窗還開著。', { cause: error })
+  })
+  if (!response.headers.get('Content-Type')?.includes('json')) {
+    throw new Error('本機資料服務沒有啟動。請關閉 start.cmd 的視窗，再重新執行一次。')
+  }
+  const body = (await response.json()) as { rows?: unknown[]; problem?: string; error?: string }
+  if (!response.ok || !body.rows) {
+    const message = body.error ?? `資料載入失敗（HTTP ${response.status}）。`
+    if (response.status !== 429) throw new Error(message)
+    reportProblem(message)
+    throw new ReportedError(message)
+  }
+  reportProblem(body.problem ?? null)
+  return body.rows
 }
 
 async function requestRows(url: string): Promise<unknown[]> {
@@ -146,9 +166,170 @@ export function parseQuarterlyEps(rows: StatementRow[]): EpsRecord[] {
   return mayBeHalfYear ? run.slice(1) : run
 }
 
+/** 損益表的項目在 FinMind 的名稱。公司適用的會計格式不同，依序採用第一個有的名稱 */
+const STATEMENT_ITEMS: Record<Exclude<keyof IncomeStatement, 'date'>, string[]> = {
+  revenue: ['Revenue'],
+  grossProfit: ['GrossProfit'],
+  operatingIncome: ['OperatingIncome'],
+  preTaxIncome: ['PreTaxIncome'],
+  // 金控、銀行和保險業的名稱少一個 s
+  netIncome: ['IncomeAfterTaxes', 'IncomeAfterTax'],
+  parentIncome: ['EquityAttributableToOwnersOfParent'],
+}
+
+/** 取出和單季 EPS 相同的季度，避免把半年報當成單季 */
+export function parseStatements(rows: StatementRow[]): IncomeStatement[] {
+  return parseQuarterlyEps(rows).map(({ date }) => {
+    const items = new Map(
+      rows.filter((row) => row.date === date).map(({ type, value }) => [type, value]),
+    )
+    const valueOf = (names: string[]) => {
+      const name = names.find((candidate) => items.has(candidate))
+      return name === undefined ? null : items.get(name)!
+    }
+    return {
+      date,
+      revenue: valueOf(STATEMENT_ITEMS.revenue),
+      grossProfit: valueOf(STATEMENT_ITEMS.grossProfit),
+      operatingIncome: valueOf(STATEMENT_ITEMS.operatingIncome),
+      preTaxIncome: valueOf(STATEMENT_ITEMS.preTaxIncome),
+      netIncome: valueOf(STATEMENT_ITEMS.netIncome),
+      parentIncome: valueOf(STATEMENT_ITEMS.parentIncome),
+    }
+  })
+}
+
+const fetchStatementRows = (code: string, startDate: string, request?: RequestRows) =>
+  fetchRows<StatementRow>('TaiwanStockFinancialStatements', code, startDate, request)
+
 export const fetchQuarterlyEps = async (code: string, startDate: string, request?: RequestRows) =>
-  parseQuarterlyEps(
-    await fetchRows<StatementRow>('TaiwanStockFinancialStatements', code, startDate, request),
+  parseQuarterlyEps(await fetchStatementRows(code, startDate, request))
+
+/** EPS 和損益表來自同一次查詢 */
+export async function fetchEarnings(code: string, startDate: string, request?: RequestRows) {
+  const rows = await fetchStatementRows(code, startDate, request)
+  return { eps: parseQuarterlyEps(rows), statements: parseStatements(rows) }
+}
+
+/** TaiwanStockBalanceSheet 和損益表的格式相同，每個項目各一筆 */
+export function parseBalanceSheets(rows: StatementRow[]): BalanceSheet[] {
+  const sheets = new Map<string, Map<string, number>>()
+  for (const { date, type, value } of rows) {
+    let items = sheets.get(date)
+    if (!items) sheets.set(date, (items = new Map()))
+    items.set(type, value)
+  }
+  return [...sheets]
+    .map(([date, items]) => ({
+      date,
+      assets: items.get('TotalAssets') ?? null,
+      liabilities: items.get('Liabilities') ?? null,
+      equity: items.get('EquityAttributableToOwnersOfParent') ?? items.get('Equity') ?? null,
+    }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+}
+
+export const fetchBalanceSheets = async (code: string, startDate: string) =>
+  parseBalanceSheets(await fetchRows<StatementRow>('TaiwanStockBalanceSheet', code, startDate))
+
+export const fetchStatements = async (code: string, startDate: string) =>
+  parseStatements(await fetchStatementRows(code, startDate))
+
+/** TaiwanStockMarginPurchaseShortSale 的一筆資料，單位是張 */
+interface MarginRow {
+  date: string
+  MarginPurchaseTodayBalance: number
+  MarginPurchaseYesterdayBalance: number
+  ShortSaleTodayBalance: number
+  ShortSaleYesterdayBalance: number
+}
+
+export const parseMargin = (rows: MarginRow[]): MarginDay[] =>
+  rows.map((row) => ({
+    date: row.date,
+    margin: row.MarginPurchaseTodayBalance,
+    marginChange: row.MarginPurchaseTodayBalance - row.MarginPurchaseYesterdayBalance,
+    short: row.ShortSaleTodayBalance,
+    shortChange: row.ShortSaleTodayBalance - row.ShortSaleYesterdayBalance,
+  }))
+
+export const fetchMargin = async (code: string, startDate: string) =>
+  parseMargin(await fetchRows<MarginRow>('TaiwanStockMarginPurchaseShortSale', code, startDate))
+
+/** TaiwanStockDividendResult 的一筆資料 */
+interface DividendRow {
+  date: string
+  before_price: number
+  after_price: number
+  stock_and_cache_dividend: number
+  stock_or_cache_dividend: string
+}
+
+export const parseDividends = (rows: DividendRow[]): DividendRecord[] =>
+  rows
+    .map((row) => ({
+      date: row.date,
+      kind: row.stock_or_cache_dividend as DividendRecord['kind'],
+      before: row.before_price,
+      after: row.after_price,
+      value: row.stock_and_cache_dividend,
+    }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+
+export const fetchDividends = async (code: string, startDate: string, request?: RequestRows) =>
+  parseDividends(await fetchRows<DividendRow>('TaiwanStockDividendResult', code, startDate, request))
+
+/** TaiwanExchangeRate 的一筆資料，來自臺灣銀行牌告匯率。沒有報價時是 -1 */
+interface RateRow {
+  date: string
+  spot_buy: number
+  spot_sell: number
+}
+
+/** 即期匯率的買賣中間價 */
+export const parseRates = (rows: RateRow[]): RatePoint[] =>
+  rows.flatMap(({ date, spot_buy: buy, spot_sell: sell }) =>
+    buy > 0 && sell > 0 ? [{ date, rate: (buy + sell) / 2 }] : [],
+  )
+
+export const fetchRates = async (startDate: string) =>
+  parseRates(await fetchRows<RateRow>('TaiwanExchangeRate', 'USD', startDate))
+
+/** TaiwanStockSplitPrice 的一筆資料，包含分割、反分割和面額變更 */
+interface SplitRow {
+  date: string
+  stock_id: string
+  before_price: number
+  after_price: number
+}
+
+export const parseSplits = (rows: SplitRow[], code: string): SplitRecord[] =>
+  rows
+    .filter((row) => row.stock_id === code)
+    .map((row) => ({ date: row.date, before: row.before_price, after: row.after_price }))
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+
+/** 整個市場的紀錄不多，一次查完，每檔股票共用 */
+export const fetchSplits = async (code: string, request?: RequestRows) =>
+  parseSplits(await fetchRows<SplitRow>('TaiwanStockSplitPrice', '', '2000-01-01', request), code)
+
+/** TaiwanStockCapitalReductionReferencePrice 的一筆資料。沒有 token 時只能逐檔查詢 */
+interface ReductionRow {
+  date: string
+  ClosingPriceonTheLastTradingDay: number
+  PostReductionReferencePrice: number
+}
+
+export const fetchReductions = async (code: string, startDate: string, request?: RequestRows) =>
+  (
+    await fetchRows<ReductionRow>('TaiwanStockCapitalReductionReferencePrice', code, startDate, request)
+  ).map(
+    (row): SplitRecord => ({
+      date: row.date,
+      before: row.ClosingPriceonTheLastTradingDay,
+      after: row.PostReductionReferencePrice,
+      isReduction: true,
+    }),
   )
 
 /** TaiwanStockInstitutionalInvestorsBuySell 的一筆資料，每天每種法人各一筆 */

@@ -11,6 +11,13 @@ export interface ChartPoint {
   tick?: string
 }
 
+/** 每個月的第一筆標示月份 */
+export function monthTick(rows: { date: string }[], index: number): string | undefined {
+  const month = rows[index]!.date.slice(5, 7)
+  const isNew = index > 0 && month !== rows[index - 1]!.date.slice(5, 7)
+  return isNew ? `${Number(month)} 月` : undefined
+}
+
 interface Props {
   kind: 'bars' | 'line'
   label: string

@@ -11,4 +11,7 @@ export const HISTORY_MONTHS = {
   // 圖表 12 季，多抓一年才能計算年增率，再加 8 個月是因為財報晚公布，而且最早一季可能不採用
   eps: 12 * 3 + 12 + 8,
   institutional: 3,
+  margin: 6,
+  // 表格 8 季，多抓一年半才能計算近四季和平均權益
+  statements: 12 * 2 + 18 + 6,
 }

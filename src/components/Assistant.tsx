@@ -26,7 +26,7 @@ interface Turn {
 interface Props {
   stock: Stock
   view: ViewId
-  /** 窄螢幕時是否展開 */
+  /** 是否展開。收合時保留對話 */
   open: boolean
   onClose: () => void
 }
@@ -46,11 +46,12 @@ export function Assistant({ stock, view, open, onClose }: Props) {
   const [draft, setDraft] = useState('')
   const [withData, setWithData] = useState(true)
   const [busy, setBusy] = useState(false)
-  const input = useRef<HTMLTextAreaElement>(null)
+  const close = useRef<HTMLButtonElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (open) input.current?.focus()
+    // 從右側滑出時，把鍵盤焦點移進來。不放在輸入框，手機才不會馬上跳出鍵盤。寬螢幕沒有這個按鈕，焦點不變
+    if (open) close.current?.focus()
   }, [open])
 
   useEffect(() => {
@@ -101,69 +102,77 @@ export function Assistant({ stock, view, open, onClose }: Props) {
   const suggestions = SUGGESTIONS[view].filter(({ label }) => !asked.has(label))
 
   return (
-    <aside className={open ? 'assistant open' : 'assistant'} aria-label="問 AI">
-      <div className="assistant-head">
-        <h2>問 AI</h2>
-        <button type="button" className="button close" aria-label="關閉" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <p className="muted">整理好問題和數據，貼到你自己的 AI 工具</p>
-      </div>
-
-      <div className="conversation" role="log">
-        {turns.length === 0 && <p className="greeting">想了解{stock.name}的什麼？</p>}
-        {turns.map((turn) => (
-          <TurnView key={turn.id} turn={turn} onCopy={() => void copyAgain(turn)} />
-        ))}
-        {suggestions.length > 0 && (
-          <div className="suggestions">
-            {turns.length > 0 && <p className="muted">也可以問</p>}
-            {suggestions.map(({ label, question }) => (
-              <button
-                key={label}
-                type="button"
-                disabled={busy}
-                onClick={() => void ask(label, question)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div ref={end} />
-      </div>
-
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void ask(draft)
-        }}
-      >
-        <textarea
-          ref={input}
-          rows={2}
-          aria-label="想問的問題"
-          placeholder="輸入想問的問題"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <div className="composer-actions">
-          <label>
-            <input
-              type="checkbox"
-              checked={withData}
-              onChange={(event) => setWithData(event.target.checked)}
-            />
-            附上數據
-          </label>
-          <button type="submit" className="button primary" disabled={busy || !draft.trim()}>
-            {busy ? '整理中…' : '整理並複製'}
+    <>
+      {open && <div className="backdrop" onClick={onClose} />}
+      <aside className={open ? 'assistant open' : 'assistant'} aria-label="問 AI">
+        <div className="assistant-head">
+          <h2>問 AI</h2>
+          <button
+              type="button"
+              className="button close"
+              aria-label="關閉"
+              ref={close}
+              onClick={onClose}
+            >
+            <Icon name="close" />
           </button>
+          <p className="muted">整理好問題和數據，貼到你自己的 AI 工具</p>
         </div>
-      </form>
-    </aside>
+
+        <div className="conversation" role="log">
+          {turns.length === 0 && <p className="greeting">想了解{stock.name}的什麼？</p>}
+          {turns.map((turn) => (
+            <TurnView key={turn.id} turn={turn} onCopy={() => void copyAgain(turn)} />
+          ))}
+          {suggestions.length > 0 && (
+            <div className="suggestions">
+              {turns.length > 0 && <p className="muted">也可以問</p>}
+              {suggestions.map(({ label, question }) => (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void ask(label, question)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div ref={end} />
+        </div>
+
+        <form
+          className="composer"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void ask(draft)
+          }}
+        >
+          <textarea
+              rows={2}
+            aria-label="想問的問題"
+            placeholder="輸入想問的問題"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <div className="composer-actions">
+            <label>
+              <input
+                type="checkbox"
+                checked={withData}
+                onChange={(event) => setWithData(event.target.checked)}
+              />
+              附上數據
+            </label>
+            <button type="submit" className="button primary" disabled={busy || !draft.trim()}>
+              {busy ? '整理中…' : '整理並複製'}
+            </button>
+          </div>
+        </form>
+      </aside>
+    </>
   )
 }
 

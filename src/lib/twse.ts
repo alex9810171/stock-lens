@@ -1,19 +1,12 @@
 // 載入存在專案裡的檔案，一檔股票一個檔。沒有這檔股票的檔案時是 null。
+import { createCache } from './cache.ts'
 import type { HistoryFile } from './historyFile.ts'
 import type { StockFile } from './stockFile.ts'
 
 function createFileLoader<T>(folder: string): (code: string) => Promise<T | null> {
-  const cache = new Map<string, Promise<T | null>>()
-  return (code) => {
-    let file = cache.get(code)
-    if (!file) {
-      file = requestFile<T>(`${import.meta.env.BASE_URL}${folder}/${code}.json`)
-      cache.set(code, file)
-      // 失敗的結果不保留，按「重新載入」時才會再查詢
-      file.catch(() => cache.delete(code))
-    }
-    return file
-  }
+  const cached = createCache<T | null>()
+  return (code) =>
+    cached(code, () => requestFile<T>(`${import.meta.env.BASE_URL}${folder}/${code}.json`))
 }
 
 /** 累積的證交所開放資料 */

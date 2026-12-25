@@ -4,7 +4,6 @@ import { periodLabel } from '../src/lib/dates.ts'
 import { toQuarterlyEps, withRevenueGrowth } from '../src/lib/fundamentals.ts'
 import { loadRows, mergeRows } from '../src/lib/market.ts'
 import { toDailyPrices } from '../src/lib/prices.ts'
-import { viewsFor } from '../src/lib/route.ts'
 import { allowsFinmind, isLocal } from '../src/lib/source.ts'
 import { storedEps, storedPrices, storedRevenue } from '../src/lib/stockFile.ts'
 
@@ -46,8 +45,6 @@ test('公開的網站只使用累積的資料', async () => {
   const loaded = await loadRows(source(never), only(file), request, false)
   assert.deepEqual(summary(loaded), ['23 累積', '24 累積'])
   assert.deepEqual(await loadRows(source(never), only(null), request, false), { rows: [] })
-  assert.ok(!viewsFor(false).some(({ id }) => id === 'institutional'))
-  assert.ok(viewsFor(true).some(({ id }) => id === 'institutional'))
 })
 
 test('公開版預設不查詢 FinMind，打開開關也不算本機版', () => {

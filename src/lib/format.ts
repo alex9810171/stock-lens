@@ -26,10 +26,39 @@ export const formatNetLots = (shares: number) => {
   return `${signOf(lots)}${integer.format(Math.abs(lots))}`
 }
 
-export const formatAxisLots = (lots: number) => {
-  const size = Math.abs(lots)
-  const text = size >= 10_000 ? `${Number((size / 10_000).toFixed(1))}萬` : integer.format(size)
-  return `${lots < 0 ? '−' : ''}${text}`
+/** 成交量：台股用張，美股用股。美股的數字很大，用萬或億表示 */
+export const formatVolume = (shares: number, lotSize: number) => {
+  if (lotSize === 1000) return formatLots(shares)
+  if (shares >= 1e8) return `${compact.format(shares / 1e8)} 億股`
+  return shares >= 1e4 ? `${integer.format(shares / 1e4)} 萬股` : `${integer.format(shares)} 股`
+}
+
+/** 整數金額，用在台幣合計 */
+export const formatAmount = (value: number) => integer.format(Math.round(value)).replace('-', '−')
+
+/** 加上正負號的整數金額 */
+export const formatSignedAmount = (value: number) => {
+  const rounded = Math.round(value)
+  return `${signOf(rounded)}${integer.format(Math.abs(rounded))}`
+}
+
+/** 加上正負號、固定兩位小數，用在美元損益 */
+export const formatSigned = (value: number) => `${signOf(value)}${decimal.format(Math.abs(value))}`
+
+/** 股數，零股最多顯示 4 位小數 */
+export const formatShares = (shares: number) =>
+  new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 4 }).format(shares)
+
+/** 座標軸上的數量，單位另外說明 */
+export const formatAxisCount = (count: number) => {
+  const size = Math.abs(count)
+  const text =
+    size >= 1e8
+      ? `${Number((size / 1e8).toFixed(1))}億`
+      : size >= 10_000
+        ? `${Number((size / 10_000).toFixed(1))}萬`
+        : integer.format(size)
+  return `${count < 0 ? '−' : ''}${text}`
 }
 
 /** 金額，依大小使用億或萬 */

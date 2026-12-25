@@ -1,19 +1,35 @@
-import { useId, useState, type KeyboardEvent } from 'react'
-import { searchStocks, type Stock } from '../lib/stocks.ts'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { loadUs, type Directory } from '../lib/directory.ts'
+import { IS_LOCAL } from '../lib/source.ts'
+import { marketLabel, searchStocks, type Stock } from '../lib/stocks.ts'
 import { Icon } from './Icon.tsx'
 
 interface Props {
-  stocks: Stock[]
+  directory: Directory
   onSelect: (code: string) => void
+  label?: string
+  placeholder?: string
 }
 
-export function StockSearch({ stocks, onSelect }: Props) {
+const PLACEHOLDER = IS_LOCAL
+  ? '搜尋台股、美股或 ETF，例如 2330、AAPL'
+  : '搜尋股票代號或名稱，例如 2330'
+
+/** 同時搜尋上市、上櫃和美股。美股清單比較大，點進搜尋框才載入 */
+export function StockSearch({
+  directory,
+  onSelect,
+  label = '搜尋股票',
+  placeholder = PLACEHOLDER,
+}: Props) {
   const id = useId()
+  const { tw, us, usStatus } = directory
+  const stocks = useMemo(() => [...tw, ...us], [tw, us])
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
 
-  const results = searchStocks(stocks, query)
+  const results = useMemo(() => searchStocks(stocks, query), [stocks, query])
   const showList = open && query.trim() !== ''
 
   function select(stock: Stock) {
@@ -39,7 +55,7 @@ export function StockSearch({ stocks, onSelect }: Props) {
 
   return (
     <div className="search">
-      <label htmlFor={`${id}-input`}>搜尋上市股票</label>
+      <label htmlFor={`${id}-input`}>{label}</label>
       <Icon name="search" />
       <input
         id={`${id}-input`}
@@ -47,7 +63,7 @@ export function StockSearch({ stocks, onSelect }: Props) {
         role="combobox"
         autoComplete="off"
         spellCheck={false}
-        placeholder="搜尋股票代號或名稱，例如 2330"
+        placeholder={placeholder}
         aria-expanded={showList}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
@@ -58,7 +74,10 @@ export function StockSearch({ stocks, onSelect }: Props) {
           setActive(0)
           setOpen(true)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true)
+          loadUs()
+        }}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
       />
@@ -76,14 +95,19 @@ export function StockSearch({ stocks, onSelect }: Props) {
               onClick={() => select(stock)}
             >
               <span className="code">{stock.code}</span>
-              <span>{stock.name}</span>
+              <span className="result-name">{stock.name}</span>
+              <span className="tag">{marketLabel(stock)}</span>
             </li>
           ))}
         </ul>
       )}
       {showList && results.length === 0 && (
         <p className="no-result" role="status">
-          找不到「{query.trim()}」。目前只有上市股票，還不支援上櫃。
+          {usStatus === 'loading'
+            ? '正在載入美股清單…'
+            : `找不到「${query.trim()}」。${
+                IS_LOCAL ? '' : '這裡只有上市和上櫃股票。'
+              }${usStatus === 'error' ? '美股清單載入失敗，目前只能找到常見的幾檔。' : ''}`}
         </p>
       )}
     </div>

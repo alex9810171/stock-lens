@@ -1,10 +1,26 @@
 // 決定每種資料從哪裡來：累積的證交所開放資料、FinMind 的即時查詢，或只在本機使用的已存檔歷史資料。
 // 畫面和「問 AI」都從這裡載入，不直接使用任何一個來源。
+import { ReportedError } from './dataStatus.ts'
+import { createCache } from './cache.ts'
+import { daysBefore, monthsBefore, todayInTaipei } from './dates.ts'
 import {
+  hasUnexplainedHalt,
+  inferUsDividends,
+  withAdjustedCloses,
+  type DividendRecord,
+  type SplitRecord,
+} from './dividends.ts'
+import {
+  fetchBalanceSheets,
+  fetchDividends,
   fetchInstitutional,
+  fetchMargin,
   fetchMonthlyRevenue,
   fetchPrices,
   fetchQuarterlyEps,
+  fetchReductions,
+  fetchSplits,
+  fetchStatements,
   fetchValuations,
 } from './finmind.ts'
 import {
@@ -15,18 +31,27 @@ import {
   type Valuation,
 } from './fundamentals.ts'
 import {
+  savedDividends,
   savedEps,
   savedInstitutional,
   savedPrices,
+  savedReductions,
   savedRevenue,
+  savedStatements,
   savedValuations,
   type HistoryFile,
 } from './historyFile.ts'
+import { HISTORY_MONTHS } from './history.ts'
 import type { InstitutionalDay } from './institutional.ts'
+import { loadUsModule } from './localOnly.ts'
+import type { MarginDay } from './margin.ts'
+import { isUsCode } from './markets.ts'
 import { toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
 import { IS_LOCAL, USES_FINMIND } from './source.ts'
+import { toFinancials, type FinancialQuarter } from './statements.ts'
 import {
   storedEps,
+  storedInstitutional,
   storedPrices,
   storedRevenue,
   storedValuations,
@@ -95,6 +120,7 @@ export async function loadRows<T>(
     return { rows: mergeRows(await finmind(code, from), local, periodOf) }
   } catch (error) {
     if (local.length === 0) throw error
+    if (error instanceof ReportedError) return { rows: local }
     const reason = error instanceof Error ? error.message : 'FinMind 載入失敗。'
     const range = lastSaved
       ? `目前顯示已存檔的資料，最新到 ${periodOf(local.at(-1)!)}。`
@@ -104,10 +130,11 @@ export async function loadRows<T>(
 }
 
 const createLoader =
-  <T>(source: Source<T>): Loader<T> =>
+  <T>(source: Source<T>, usesFinmind = USES_FINMIND): Loader<T> =>
   async (...request) => {
-    if (!USES_FINMIND) {
-      return loadRows(source, { twse: await loadStockFile(request[0]), history: null }, request)
+    if (!usesFinmind) {
+      const twse = await loadStockFile(request[0])
+      return loadRows(source, { twse, history: null }, request, false)
     }
     // 還有 FinMind 可以用，檔案載入失敗時不必停下來
     const [twse, history] = await Promise.all([
@@ -124,8 +151,17 @@ const loadPriceRecords = createLoader<PriceRecord>({
   periodOf: (row) => row.date,
 })
 
+/** 美股只有 FinMind 一個來源，由本機資料服務查詢並存檔 */
+async function loadUsPrices(code: string, startDate: string): Promise<Loaded<DailyPrice>> {
+  if (!IS_LOCAL) return { rows: [] }
+  const { fetchUsPrices } = await loadUsModule()
+  return { rows: toDailyPrices(await fetchUsPrices(code, startDate)) }
+}
+
 // 合併完才判斷漲跌，因為需要前一個交易日的收盤價
 export const loadPrices: Loader<DailyPrice> = async (...request) => {
+  const [code, startDate] = request
+  if (isUsCode(code)) return loadUsPrices(code, startDate)
   const loaded = await loadPriceRecords(...request)
   return loaded && { ...loaded, rows: toDailyPrices(loaded.rows) }
 }
@@ -157,9 +193,118 @@ export const loadEps: Loader<QuarterlyEps> = async (...request) => {
   return loaded && { ...loaded, rows: toQuarterlyEps(loaded.rows) }
 }
 
-/** 證交所沒有開放這項資料，所以公開的網站不提供 */
-export const loadInstitutional = createLoader<InstitutionalDay>({
-  saved: savedInstitutional,
-  finmind: fetchInstitutional,
-  periodOf: (row) => row.date,
-})
+/** 存檔超過這麼多天就再查一次，避免漏掉除息日剛好平盤的情況 */
+const DIVIDEND_CHECK_DAYS = 45
+
+/**
+ * 除權息紀錄。只在本機版使用。
+ * 台股存檔之後的日子，漲跌都有參考價就代表沒有除權息，不必花查詢次數。美股由還原價推算。
+ */
+export const loadDividends: Loader<DividendRecord> = async (code, startDate) => {
+  if (!IS_LOCAL) return { rows: [] }
+  if (isUsCode(code)) {
+    const { rows } = await loadUsPrices(code, startDate)
+    return { rows: inferUsDividends(rows) }
+  }
+  const history = await loadHistoryFile(code).catch(() => null)
+  if (!history?.dividends) return { rows: await fetchDividends(code, startDate) }
+
+  const saved = savedDividends(history)
+  const savedUntil = history.prices.at(-1)?.[0] ?? startDate
+  const prices = await loadPrices(code, startDate, true)
+  const mayHaveNew =
+    savedUntil < daysBefore(todayInTaipei(), DIVIDEND_CHECK_DAYS) ||
+    prices?.rows.some(({ date, change }) => date > savedUntil && change === null)
+  if (!mayHaveNew) return { rows: saved }
+  const newer = await fetchDividends(code, savedUntil).catch((): DividendRecord[] => [])
+  return { rows: mergeRows(newer, saved, (row) => row.date) }
+}
+
+/** 股票分割、面額變更和減資。美股的收盤價已經依分割調整，不需要 */
+export const loadSplits: Loader<SplitRecord> = async (code, startDate) => {
+  if (!IS_LOCAL || isUsCode(code)) return { rows: [] }
+  const [splits, history] = await Promise.all([
+    fetchSplits(code),
+    loadHistoryFile(code).catch(() => null),
+  ])
+  if (history?.reductions) return { rows: [...splits, ...savedReductions(history)] }
+  const [prices, dividends] = await Promise.all([
+    loadPrices(code, startDate, true),
+    loadDividends(code, startDate, true),
+  ])
+  if (!hasUnexplainedHalt(prices?.rows ?? [], dividends?.rows ?? [], splits)) return { rows: splits }
+  return { rows: [...splits, ...(await fetchReductions(code, startDate))] }
+}
+
+/** 融資融券。證交所和櫃買中心的開放資料只有最新一天，所以只在本機版提供 */
+export const loadMargin: Loader<MarginDay> = async (code, startDate) =>
+  IS_LOCAL ? { rows: await fetchMargin(code, startDate) } : { rows: [] }
+
+/** 損益表和資產負債表。存檔有損益表時，仍然要查詢之後的新一季 */
+export const loadFinancials: Loader<FinancialQuarter> = async (code, startDate) => {
+  if (!IS_LOCAL) return { rows: [] }
+  const history = await loadHistoryFile(code).catch(() => null)
+  const saved = history ? savedStatements(history).filter(({ date }) => date >= startDate) : []
+  const [income, sheets] = await Promise.all([
+    // 季報在季後 45 到 90 天公布，最新一季還不到 135 天就不會有更新的
+    (saved.at(-1)?.date ?? '') > daysBefore(todayInTaipei(), 135)
+      ? saved
+      : fetchStatements(code, startDate).catch((error: unknown) => {
+          if (saved.length === 0) throw error
+          return saved
+        }),
+    fetchBalanceSheets(code, startDate),
+  ])
+  return { rows: toFinancials(income, sheets) }
+}
+
+export interface AdjustedPrices {
+  /** 附上還原價，沒有股價時是空的 */
+  prices: DailyPrice[]
+  dividends: DividendRecord[]
+  /** 台股的分割紀錄。美股的收盤價已經調整過，沒有列出 */
+  splits: SplitRecord[]
+  /** 除權息或分割紀錄載入失敗，這時沒有還原價 */
+  incomplete?: boolean
+}
+
+const adjustedPrices = createCache<AdjustedPrices>(undefined, ({ incomplete }) => !incomplete)
+
+/**
+ * 股價、除權息和還原價一次載入，給 ETF 比較和投資組合使用。只在本機版使用。
+ * 只需要最近幾個月時指定 months，比較快。
+ */
+export const loadAdjustedPrices = (
+  code: string,
+  months = HISTORY_MONTHS.prices,
+): Promise<AdjustedPrices> =>
+  adjustedPrices(`${code}/${months}`, async () => {
+    const startDate = monthsBefore(todayInTaipei(), months)
+    const [loaded, dividends, splits] = await Promise.all([
+      loadPrices(code, startDate, true),
+      loadDividends(code, startDate, true).catch(() => null),
+      loadSplits(code, startDate, true).catch(() => null),
+    ])
+    const prices = loaded?.rows ?? []
+    if (!dividends || !splits) return { prices, dividends: [], splits: [], incomplete: true }
+    const records = dividends.rows
+    return {
+      prices: isUsCode(code) ? prices : withAdjustedCloses(prices, records, splits.rows),
+      dividends: records,
+      splits: splits.rows,
+    }
+  })
+
+/**
+ * 上櫃股票有開放資料。上市股票沒有，只在本機版提供。
+ * 公開版即使打開 FinMind 的開關，也不查詢這一項。
+ */
+export const loadInstitutional = createLoader<InstitutionalDay>(
+  {
+    stored: storedInstitutional,
+    saved: savedInstitutional,
+    finmind: fetchInstitutional,
+    periodOf: (row) => row.date,
+  },
+  IS_LOCAL,
+)

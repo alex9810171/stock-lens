@@ -37,4 +37,16 @@ export const SUGGESTIONS: Record<ViewId, Suggestion[]> = {
     { label: '法人買賣和股價走勢一致嗎？' },
     SUMMARY,
   ],
+  margin: [
+    { label: '融資餘額和股價的走勢一致嗎？' },
+    { label: '券資比代表什麼？目前算高嗎？' },
+    SUMMARY,
+  ],
+  dividends: [{ label: '配息穩定嗎？' }, { label: '殖利率的變化來自股價還是配息？' }, SUMMARY],
+  financials: [
+    { label: '毛利率和營益率的趨勢如何？' },
+    { label: 'ROE 的變化主要來自哪裡？' },
+    SUMMARY,
+  ],
+  compare: [{ label: '這幾檔的走勢差在哪裡？' }, SUMMARY],
 }

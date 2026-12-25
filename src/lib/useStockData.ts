@@ -23,6 +23,8 @@ export function useStockData<T>(
   code: string,
   months: number,
   withHistory: boolean,
+  /** false 代表這檔股票沒有這項資料，不必查詢 */
+  exists = true,
 ): StockSource<T[]> {
   const [state, setState] = useState<StockData<T[]>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -30,6 +32,10 @@ export function useStockData<T>(
   useEffect(() => {
     // 切換股票後才回來的舊結果要忽略
     let current = true
+    if (!exists) {
+      setState({ status: 'ready', data: [] })
+      return
+    }
     setState({ status: 'loading' })
     loader(code, monthsBefore(todayInTaipei(), months), withHistory)
       .then((loaded) => {
@@ -44,7 +50,7 @@ export function useStockData<T>(
     return () => {
       current = false
     }
-  }, [loader, code, months, withHistory, attempt])
+  }, [loader, code, months, withHistory, exists, attempt])
 
   return { state, retry: () => setAttempt((count) => count + 1) }
 }

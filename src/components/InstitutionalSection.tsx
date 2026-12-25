@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DOWN, UP } from '../lib/colors.ts'
 import { todayInTaipei } from '../lib/dates.ts'
-import { directionOf, formatAxisLots, formatNetLots } from '../lib/format.ts'
+import { directionOf, formatAxisCount, formatNetLots } from '../lib/format.ts'
 import { HISTORY_MONTHS } from '../lib/history.ts'
 import {
   INVESTORS,
@@ -14,7 +14,7 @@ import type { StockSource } from '../lib/useStockData.ts'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LoadedData } from './LoadedData.tsx'
-import { MiniChart } from './MiniChart.tsx'
+import { MiniChart, monthTick } from './MiniChart.tsx'
 import { Readout } from './Readout.tsx'
 import { SectionFrame } from './SectionFrame.tsx'
 import { Stats } from './Stats.tsx'
@@ -81,17 +81,13 @@ function Details({ days }: { days: InstitutionalDay[] }) {
           <MiniChart
             kind="bars"
             label={`最近 ${MONTHS} 個月每日買賣超，數值可切換到表格查看`}
-            points={days.map((day, index) => {
-              const month = day.date.slice(5, 7)
-              const newMonth = index > 0 && month !== days[index - 1]!.date.slice(5, 7)
-              return {
-                key: day.date,
-                value: day[investor] / 1000,
-                color: day[investor] < 0 ? DOWN : UP,
-                tick: newMonth ? `${Number(month)} 月` : undefined,
-              }
-            })}
-            formatAxis={formatAxisLots}
+            points={days.map((day, index) => ({
+              key: day.date,
+              value: day[investor] / 1000,
+              color: day[investor] < 0 ? DOWN : UP,
+              tick: monthTick(days, index),
+            }))}
+            formatAxis={formatAxisCount}
             selected={selected}
             onSelect={setSelected}
           />

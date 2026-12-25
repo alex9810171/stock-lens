@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { daysBefore } from '../src/lib/dates.ts'
 import {
-  formatAxisLots,
+  formatAxisCount,
   formatGrowth,
   formatMoney,
   formatMonth,
@@ -78,7 +78,7 @@ test('顯示格式', () => {
   assert.equal(formatNetLots(3014681), '+3,015')
   assert.equal(formatNetLots(-12480000), '−12,480')
   assert.equal(formatNetLots(-300), '0')
-  assert.equal(formatAxisLots(-25000), '−2.5萬')
+  assert.equal(formatAxisCount(-25000), '−2.5萬')
   assert.equal(formatGrowth(-8.5), '−8.50%')
   assert.equal(formatGrowth(null), '—')
   assert.equal(formatMonth('2026-01'), '2026 年 1 月')

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { inferUsDividends, withAdjustedCloses } from '../src/lib/dividends.ts'
+import { maxDrawdown, returnSince, trailingYield } from '../src/lib/performance.ts'
+import { toAdjusted } from '../src/lib/prices.ts'
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
+const price = (date, close, extra = {}) => ({
+  date,
+  open: close,
+  high: close + 1,
+  low: close - 1,
+  close,
+  volume: 1000,
+  change: 0,
+  adjusted: false,
+  ...extra,
+})
+
+const prices = [
+  price('2026-01-02', 100),
+  price('2026-03-02', 95),
+  price('2026-06-01', 24),
+  price('2026-12-24', 30),
+]
+// 3 月除息 5 元，股價剛好落在參考價；6 月 1 股分割成 4 股
+const dividends = [{ date: '2026-03-02', kind: '息', before: 100, after: 95, value: 5 }]
+const splits = [{ date: '2026-06-01', before: 96, after: 24 }]
+
+test('還原價：股價漲跌只還原分割，含息報酬另外還原股利', () => {
+  const adjusted = withAdjustedCloses(prices, dividends, splits)
+  assert.deepEqual(adjusted.map((row) => row.splitClose), [25, 23.75, 24, 30])
+  near(adjusted[0].adjClose, 23.75)
+  near(returnSince(adjusted, '2026-01-02', false), 20)
+  // 100 元買 1 股，5 元配息以 95 元買回 1/19 股，分割後共 4.2105 股，值 126.3158 元
+  near(returnSince(adjusted, '2026-01-02', true), (30 / 23.75 - 1) * 100)
+  near(returnSince(adjusted, '2026-01-02', true), 26.315789473684203)
+  assert.equal(returnSince(adjusted, '2025-12-31', true), null)
+})
+
+test('除息日當天買進不能領到股利', () => {
+  const adjusted = withAdjustedCloses(prices, dividends, splits)
+  near(returnSince(adjusted, '2026-03-02', true), returnSince(adjusted, '2026-03-02', false))
+})
+
+test('畫還原價時，開高低收使用相同的比例', () => {
+  const [first] = toAdjusted(withAdjustedCloses(prices, dividends, splits))
+  near(first.close, 23.75)
+  near(first.high, 101 * 0.2375)
+  // 沒有還原資料時維持原價
+  assert.equal(toAdjusted([price('2026-01-02', 100)])[0].high, 101)
+})
+
+test('最大回落用還原分割後的股價，不會把分割當成大跌', () => {
+  const adjusted = withAdjustedCloses(prices, dividends, splits)
+  near(maxDrawdown(adjusted, '2026-01-01'), -5)
+  near(maxDrawdown(adjusted, '2026-06-01'), 0)
+})
+
+test('殖利率把分割前的配息換算成現在的股數，不計算配股', () => {
+  const adjusted = withAdjustedCloses(prices, dividends, splits)
+  // 分割前每股配 5 元，相當於現在的 1.25 元
+  near(trailingYield(adjusted, dividends), (1.25 / 30) * 100)
+  near(trailingYield(adjusted, [{ ...dividends[0], kind: '權' }]), 0)
+})
+
+test('由美股還原價推算除息日和金額', () => {
+  // 100 元的股票配息 2 元，之前的還原價都要乘上 0.98
+  const us = [
+    price('2026-05-08', 90, { adjClose: 88.2 }),
+    price('2026-05-11', 100, { adjClose: 98 }),
+    price('2026-05-12', 99, { adjClose: 99 }),
+  ]
+  const [found, ...others] = inferUsDividends(us)
+  assert.equal(others.length, 0)
+  assert.equal(found.date, '2026-05-12')
+  near(found.value, 2)
+  // 低價股的還原價只有 2 位小數，四捨五入會產生 0.007 元左右的假配息，不能列出
+  const rounding = [
+    price('2026-05-11', 27.52, { adjClose: 26.01 }),
+    price('2026-05-12', 27.31, { adjClose: 25.82 }),
+    price('2026-05-13', 27.3, { adjClose: 26.06 }),
+  ]
+  const [real, ...fake] = inferUsDividends(rounding)
+  assert.deepEqual([real.date, fake.length], ['2026-05-13', 0])
+  assert.ok(Math.abs(real.value - 0.26) < 0.02)
+})

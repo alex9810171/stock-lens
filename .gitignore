@@ -15,9 +15,15 @@ npm-debug.log*
 # Accumulated market data: a checkout of the data branch, and the files built from it
 /data/
 /public/data/twse/
+/public/data/quotes.json
+/public/data/market.json
+/public/data/screener.json
 
 # FinMind history saved by scripts/save-history.ts. Its terms do not allow redistribution: never commit it
 /history/
+
+# Local-only data: FinMind cache, query usage and portfolio backups. Never commit it
+/local/
 
 # Python
 __pycache__/

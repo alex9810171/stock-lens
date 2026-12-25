@@ -3,14 +3,17 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { sortByCode, type StockRow, type Table } from './parse-twse.ts'
 
-export type Dataset = 'prices' | 'valuations' | 'revenue' | 'eps'
+export type Dataset = 'prices' | 'valuations' | 'revenue' | 'eps' | 'institutional' | IndexDataset
+/** 大盤指數，每月一個檔，一天一行 */
+export type IndexDataset = 'index-twse' | 'index-tpex'
 export type SaveResult = 'added' | 'updated' | 'unchanged'
 
 type Cells = readonly unknown[]
 
 /** 每日資料一年約 245 個檔，所以再依年份分資料夾 */
+const DAILY: Dataset[] = ['prices', 'valuations', 'institutional']
 const fileOf = (root: string, dataset: Dataset, period: string) =>
-  dataset === 'prices' || dataset === 'valuations'
+  DAILY.includes(dataset)
     ? join(root, dataset, period.slice(0, 4), `${period}.json`)
     : join(root, dataset, `${period}.json`)
 

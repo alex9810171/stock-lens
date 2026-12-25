@@ -1,5 +1,6 @@
 export interface ReadoutItem {
-  label: string
+  /** 日期等一看就懂的項目可以省略 */
+  label?: string
   value: string
   /** 圖上對應線條的顏色 */
   color?: string
@@ -9,12 +10,14 @@ export interface ReadoutItem {
 export function Readout({ items }: { items: ReadoutItem[] }) {
   return (
     <dl className="readout">
-      {items.map(({ label, value, color }) => (
-        <div key={label}>
-          <dt>
-            {color && <span className="swatch" style={{ background: color }} />}
-            {label}
-          </dt>
+      {items.map(({ label, value, color }, index) => (
+        <div key={index}>
+          {label && (
+            <dt>
+              {color && <span className="swatch" style={{ background: color }} />}
+              {label}
+            </dt>
+          )}
           <dd>{value}</dd>
         </div>
       ))}

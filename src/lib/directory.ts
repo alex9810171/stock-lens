@@ -1,0 +1,90 @@
+// 所有股票的名稱和市場，搜尋、側欄和標題共用。
+// 台股清單是專案裡的檔案；美股清單只有本機版有，等用到時才載入。
+import { useEffect, useSyncExternalStore } from 'react'
+import { loadUsModule } from './localOnly.ts'
+import { isUsCode } from './markets.ts'
+import { IS_LOCAL } from './source.ts'
+import { loadStockList, unknownStock, type Stock } from './stocks.ts'
+import { US_ETFS } from './usEtfs.ts'
+
+export interface Directory {
+  status: 'loading' | 'ready' | 'error'
+  /** 台股清單的日期 */
+  date?: string
+  tw: Stock[]
+  us: Stock[]
+  usStatus: 'idle' | 'loading' | 'ready' | 'error'
+  find: (code: string) => Stock | undefined
+}
+
+/** 美股清單載入前，先用內建的名稱 */
+const US_NAMES: [string, string][] = [
+  ['AAPL', 'Apple'],
+  ['NVDA', 'NVIDIA'],
+  ['MSFT', 'Microsoft'],
+  ['GOOGL', 'Alphabet'],
+  ['TSM', '台積電 ADR'],
+]
+const BUILT_IN_US: Stock[] = IS_LOCAL
+  ? [
+      ...US_NAMES.map(([code, name]): Stock => ({ code, name, market: 'us', kind: 'stock' })),
+      ...US_ETFS.map(([code, name]): Stock => ({ code, name, market: 'us', kind: 'etf' })),
+    ]
+  : []
+
+function build(parts: Omit<Directory, 'find'>): Directory {
+  const byCode = new Map([...parts.us, ...parts.tw].map((stock) => [stock.code, stock]))
+  return { ...parts, find: (code) => byCode.get(code) }
+}
+
+let directory = build({ status: 'loading', tw: [], us: BUILT_IN_US, usStatus: 'idle' })
+const listeners = new Set<() => void>()
+
+function update(changes: Partial<Directory>) {
+  directory = build({ ...directory, ...changes })
+  listeners.forEach((listener) => listener())
+}
+
+let started = false
+function loadTw() {
+  if (started) return
+  started = true
+  loadStockList(AbortSignal.timeout(30_000))
+    .then(({ date, stocks }) => update({ status: 'ready', date, tw: stocks }))
+    .catch(() => update({ status: 'error' }))
+}
+
+/** 載入全部美股的名稱。同一次瀏覽只查詢一次，失敗時下次用到再試 */
+export function loadUs() {
+  if (!IS_LOCAL || directory.usStatus === 'loading' || directory.usStatus === 'ready') return
+  update({ usStatus: 'loading' })
+  loadUsModule()
+    .then(({ fetchUsStocks }) => fetchUsStocks())
+    .then((stocks) => {
+      // 內建的簡短名稱比較好讀，優先使用
+      const known = new Map(BUILT_IN_US.map((stock) => [stock.code, stock]))
+      const us = stocks.map((stock) => ({ ...stock, ...known.get(stock.code) }))
+      update({ us, usStatus: 'ready' })
+    })
+    .catch(() => update({ usStatus: 'error' }))
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** withUs 為 true 時，載入完整的美股清單 */
+export function useDirectory(withUs = false): Directory {
+  useEffect(loadTw, [])
+  useEffect(() => {
+    if (withUs) loadUs()
+  }, [withUs])
+  return useSyncExternalStore(subscribe, () => directory)
+}
+
+/** 找不到時用代號當名稱，頁面仍然可以查詢股價 */
+export const stockOf = ({ find }: Directory, code: string): Stock => find(code) ?? unknownStock(code)
+
+export const needsUsNames = (codes: string[], { find }: Directory) =>
+  codes.some((code) => isUsCode(code) && !find(code))

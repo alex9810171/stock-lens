@@ -12,6 +12,10 @@ export interface DailyPrice {
   change: number | null
   /** 是否為除權息、分割或減資等調整參考價的日子 */
   adjusted: boolean
+  /** 還原除權息和分割後的收盤價。沒有還原資料時省略 */
+  adjClose?: number
+  /** 只還原分割的收盤價。台股才有，美股的收盤價來源已經調整過 */
+  splitClose?: number
 }
 
 /** 來源的一筆原始資料。沒有成交價的日子，開高低收都是 0。 */
@@ -24,6 +28,7 @@ export interface PriceRecord {
   volume: number
   /** 來源提供的漲跌。除權息日，以及前一天沒有成交價時固定是 0。 */
   change: number
+  adjClose?: number
 }
 
 /** 略過沒有成交價的日子，並判斷漲跌是否可用。FinMind 和證交所的表示方式相同，所以共用。 */
@@ -71,6 +76,20 @@ export function performanceSince(prices: DailyPrice[], startDate: string): numbe
   const latest = prices.at(-1)
   return start && latest ? (latest.close / start.close - 1) * 100 : null
 }
+
+/** 改用還原價畫圖：開高低收乘上相同的比例。沒有還原資料的日子維持原價 */
+export const toAdjusted = (prices: DailyPrice[]): DailyPrice[] =>
+  prices.map((price) => {
+    if (!price.adjClose) return price
+    const ratio = price.adjClose / price.close
+    return {
+      ...price,
+      open: price.open * ratio,
+      high: price.high * ratio,
+      low: price.low * ratio,
+      close: price.adjClose,
+    }
+  })
 
 /** 近 1 年盤中最高和最低的那兩天 */
 export function yearRange(prices: DailyPrice[]) {

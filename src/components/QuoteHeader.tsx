@@ -1,40 +1,63 @@
-import type { Ref } from 'react'
+import { Suspense } from 'react'
+import type { Directory } from '../lib/directory.ts'
 import { directionOf, formatChange, formatPrice } from '../lib/format.ts'
+import { QuickTrade } from '../lib/localPages.tsx'
+import { CURRENCY_NAMES, currencyOf } from '../lib/markets.ts'
 import { changePercent, type DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
-import { Icon } from './Icon.tsx'
+import { externalLinks } from '../lib/externalLinks.ts'
+import { Menu } from './Menu.tsx'
+import { WatchButton } from './WatchButton.tsx'
 
 interface Props {
   stock: Stock
   source: StockSource<DailyPrice[]>
-  onAsk: () => void
-  /** 關閉 AI 欄後，把焦點放回這個按鈕 */
-  askRef: Ref<HTMLButtonElement>
+  from?: 'etf' | 'portfolio'
+  directory: Directory
 }
 
-/** 股票名稱和最新報價，切換功能時固定顯示 */
-export function QuoteHeader({ stock, source: { state }, onAsk, askRef }: Props) {
+/** 股票名稱和最新報價，切換分頁時固定顯示 */
+export function QuoteHeader({ stock, source: { state }, from, directory }: Props) {
   const latest = state.status === 'ready' ? state.data.at(-1) : undefined
   return (
     <div className="quote">
       <h1>
-        {stock.name} <span className="code">{stock.code}</span>
+        {stock.name}
+        {stock.name !== stock.code && <span className="code"> {stock.code}</span>}
       </h1>
-      <button type="button" className="button primary ask" ref={askRef} onClick={onAsk}>
-        <Icon name="chat" />問 AI
-      </button>
-      <p>
-        <strong>{latest ? formatPrice(latest.close) : state.status === 'loading' ? '…' : '—'}</strong>
-        {latest && (
-          <>
-            <span className={`pill ${directionOf(latest.change)}`}>
-              {formatChange(latest.change, changePercent(latest))}
-            </span>
-            <span className="muted">{latest.date} 收盤</span>
-          </>
+      <strong>{latest ? formatPrice(latest.close) : state.status === 'loading' ? '…' : '—'}</strong>
+      {latest && (
+        <>
+          <span className={`pill ${directionOf(latest.change)}`}>
+            {formatChange(latest.change, changePercent(latest))}
+          </span>
+          <span className="muted">
+            {CURRENCY_NAMES[currencyOf(stock.code)]}・
+            {stock.market === 'us' ? `美東 ${latest.date}` : latest.date} 收盤
+          </span>
+        </>
+      )}
+      <div className="actions">
+        {from && (
+          <a className="button" href={from === 'etf' ? '#/etf' : '#/portfolio'}>
+            ← {from === 'etf' ? '回到比較' : '回到投資組合'}
+          </a>
         )}
-      </p>
+        <WatchButton code={stock.code} name={stock.name} />
+        {QuickTrade && (
+          <Suspense>
+            <QuickTrade code={stock.code} directory={directory} />
+          </Suspense>
+        )}
+        <Menu label="其他網站 ▾" title="在其他網站看新聞和即時報價">
+          {externalLinks(stock).map(({ name, url }) => (
+            <a key={name} className="menu-item" href={url} target="_blank" rel="noreferrer">
+              {name}
+            </a>
+          ))}
+        </Menu>
+      </div>
     </div>
   )
 }

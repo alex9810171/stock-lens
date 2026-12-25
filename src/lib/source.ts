@@ -12,11 +12,16 @@ export const isLocal = (env?: BuildEnv) => env?.DEV === true
  */
 export const allowsFinmind = (env?: BuildEnv) => isLocal(env) || env?.VITE_PUBLIC_FINMIND === 'true'
 
-export const IS_LOCAL = isLocal(import.meta.env)
-export const USES_FINMIND = allowsFinmind(import.meta.env)
+// scripts 也會用到這個檔案，那裡沒有 import.meta.env
+type Meta = ImportMeta & { env?: BuildEnv }
+
+// 直接寫出 import.meta.env.DEV，建置公開版時才會換成 false，並移除只有本機版使用的程式
+export const IS_LOCAL = (import.meta as Meta).env?.DEV === true
+export const USES_FINMIND = allowsFinmind((import.meta as Meta).env)
 
 /** 寫在給 AI 的文字裡 */
-export const SOURCE_NAME = USES_FINMIND ? 'FinMind 與臺灣證券交易所開放資料' : '臺灣證券交易所開放資料'
+export const SOURCE_NAME = USES_FINMIND ? 'FinMind，以及臺灣證券交易所和證券櫃檯買賣中心開放資料'
+  : '臺灣證券交易所和證券櫃檯買賣中心開放資料'
 
 /** 單季 EPS 的計算方式 */
 export const EPS_METHOD = USES_FINMIND

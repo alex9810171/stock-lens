@@ -8,6 +8,7 @@ import {
   formatMonth,
   formatNetLots,
   formatQuarter,
+  formatYearToDate,
 } from '../src/lib/format.ts'
 import { growthRate, lastYear, summarize, trailingEps } from '../src/lib/fundamentals.ts'
 import { netSince } from '../src/lib/institutional.ts'
@@ -19,6 +20,7 @@ test('年增率：去年同期不是正數時不計算', () => {
   assert.equal(growthRate(100, -50), null)
   assert.equal(growthRate(100, 0), null)
   assert.equal(growthRate(100, undefined), null)
+  assert.equal(growthRate(null, 100), null)
   assert.equal(lastYear('2026-11'), '2025-11')
   assert.equal(lastYear('2026-09-30'), '2025-09-30')
 })
@@ -31,6 +33,16 @@ test('近四季 EPS：要有連續四季', () => {
   assert.equal(trailingEps(quarters, 3), 10)
   assert.equal(trailingEps(quarters, 2), null)
   assert.equal(trailingEps(quarters.toSpliced(2, 1), 3), null)
+  assert.equal(trailingEps(quarters.with(2, { date: '2026-03-31', eps: null }), 4), null)
+})
+
+test('近四季 EPS：第四季的累計就是全年', () => {
+  const quarters = [
+    { date: '2026-09-30', eps: null, cumulative: 3 },
+    { date: '2026-12-31', eps: 1.5, cumulative: 4.5 },
+  ]
+  assert.equal(trailingEps(quarters, 0), null)
+  assert.equal(trailingEps(quarters, 1), 4.5)
 })
 
 test('區間統計略過沒有數值的日子', () => {
@@ -71,4 +83,6 @@ test('顯示格式', () => {
   assert.equal(formatGrowth(null), '—')
   assert.equal(formatMonth('2026-01'), '2026 年 1 月')
   assert.equal(formatQuarter('2026-09-30'), '2026 Q3')
+  assert.equal(formatYearToDate('2026-06-30'), '2026 上半年')
+  assert.equal(formatYearToDate('2026-09-30'), '2026 前三季')
 })

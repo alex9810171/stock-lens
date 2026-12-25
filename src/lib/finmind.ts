@@ -1,8 +1,8 @@
 // FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 會使用。
 import {
   quarterIndex,
+  type EpsRecord,
   type MonthlyRevenue,
-  type QuarterlyEps,
   type Valuation,
 } from './fundamentals.ts'
 import type { InstitutionalDay } from './institutional.ts'
@@ -121,7 +121,7 @@ interface StatementRow {
  * 有些公司上市前只公布半年報，這時標示為第二季或第四季的數值其實是半年合計。
  * 所以遇到缺季就從缺口之後開始，而且開頭若是第二季或第四季也不採用。
  */
-export function parseQuarterlyEps(rows: StatementRow[]): QuarterlyEps[] {
+export function parseQuarterlyEps(rows: StatementRow[]): EpsRecord[] {
   const quarters = rows
     .filter((row) => row.type === 'EPS')
     .map((row) => ({ date: row.date, eps: row.value }))

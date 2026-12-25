@@ -7,7 +7,13 @@ import {
   fetchQuarterlyEps,
   fetchValuations,
 } from './finmind.ts'
-import type { MonthlyRevenue, QuarterlyEps, Valuation } from './fundamentals.ts'
+import {
+  toQuarterlyEps,
+  type EpsRecord,
+  type MonthlyRevenue,
+  type QuarterlyEps,
+  type Valuation,
+} from './fundamentals.ts'
 import type { InstitutionalDay } from './institutional.ts'
 import { toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
 import { USES_FINMIND } from './source.ts'
@@ -103,11 +109,17 @@ export const loadRevenue = createLoader<MonthlyRevenue>({
   periodOf: (row) => row.month,
 })
 
-export const loadEps = createLoader<QuarterlyEps>({
+const loadEpsRecords = createLoader<EpsRecord>({
   stored: storedEps,
   finmind: fetchQuarterlyEps,
   periodOf: (row) => row.date,
 })
+
+// 合併完才計算單季，因為累計要減去前幾季
+export const loadEps: Loader<QuarterlyEps> = async (...request) => {
+  const loaded = await loadEpsRecords(...request)
+  return loaded && { ...loaded, rows: toQuarterlyEps(loaded.rows) }
+}
 
 /** 證交所沒有開放這項資料，所以公開的網站不提供 */
 export const loadInstitutional = createLoader<InstitutionalDay>({

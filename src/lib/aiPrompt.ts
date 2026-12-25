@@ -188,15 +188,22 @@ ${table(
 
 function epsPart(rows: QuarterlyEps[]): string {
   const quarters = withEpsGrowth(rows).slice(-EPS_QUARTERS)
-  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為元，${EPS_METHOD}，去年同季不是正數時不計算年增率。
+  // 有些季度算不出單季時，才需要另外列出累計
+  const showCumulative = quarters.some(({ eps }) => eps === null)
+  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。單位為元，${EPS_METHOD}，去年同季不是正數時不計算年增率。${
+    showCumulative
+      ? '「當年累計」是從年初到該季的合計，不是單季。單季寫「—」代表資料累積的時間還不夠，算不出來，請不要用累計推測。'
+      : ''
+  }
 
 ${table(
-  ['季度', '單季 EPS', '年增率', '近四季合計'],
-  quarters.map(({ date, eps, growth, trailing }) => [
+  ['季度', '單季 EPS', '年增率', '近四季合計', ...(showCumulative ? ['當年累計'] : [])],
+  quarters.map(({ date, eps, growth, trailing, cumulative }) => [
     formatQuarter(date),
     formatPrice(eps),
     formatGrowth(growth),
     formatPrice(trailing),
+    ...(showCumulative ? [formatPrice(cumulative)] : []),
   ]),
 )}`
 }

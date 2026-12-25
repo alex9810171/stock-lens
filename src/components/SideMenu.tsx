@@ -29,7 +29,9 @@ export function SideMenu({ code, view, sources }: Props) {
       },
       idle,
     ),
-    eps: describe(sources.eps, (_, { eps }) => `${formatPrice(eps)} 元`),
+    eps: describe(sources.eps, (_, { eps, cumulative }) =>
+      eps === null ? `累計 ${formatPrice(cumulative)} 元` : `${formatPrice(eps)} 元`,
+    ),
     institutional: describe(
       sources.institutional,
       (_, { total }) => `${formatNetLots(total)} 張`,

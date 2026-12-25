@@ -68,6 +68,17 @@ test('AI 文字包含算好的數字、日期和限制', () => {
   assert.doesNotMatch(text, /−|undefined|NaN|null/)
 })
 
+test('EPS 只有累計時，標明不是單季', () => {
+  const eps = [{ date: '2026-09-30', eps: null, cumulative: 78.75 }]
+  const text = buildPrompt(stock, { ...data, eps }, '2026-12-25', '近況')
+  assert.match(text, /\| 季度 \| 單季 EPS \| 年增率 \| 近四季合計 \| 當年累計 \|/)
+  assert.match(text, /\| 2026 Q3 \| — \| — \| — \| 78\.75 \|/)
+  assert.match(text, /不是單季/)
+  assert.doesNotMatch(text, /undefined|NaN|null/)
+  // 每一季都有單季時，不需要列出累計
+  assert.doesNotMatch(buildPrompt(stock, data, '2026-12-25', '近況'), /當年累計/)
+})
+
 test('區分載入失敗和沒有這項資料', () => {
   const text = buildPrompt(stock, { ...data, revenue: null, eps: [] }, '2026-12-25', '近況')
   assert.match(text, /## 月營收\n\n這項資料載入失敗/)

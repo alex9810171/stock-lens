@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { periodLabel } from '../src/lib/dates.ts'
-import { withRevenueGrowth } from '../src/lib/fundamentals.ts'
+import { toQuarterlyEps, withRevenueGrowth } from '../src/lib/fundamentals.ts'
 import { loadRows, mergeRows } from '../src/lib/market.ts'
 import { toDailyPrices } from '../src/lib/prices.ts'
 import { viewsFor } from '../src/lib/route.ts'
@@ -112,11 +112,25 @@ test('去年同月營收重編過時，年增率以證交所公告的為準', ()
   assert.deepEqual([november.month, november.previous, november.growth], ['2026-11', 240_000, 25])
 })
 
-test('累計 EPS 相減得到單季，缺前一季時略過', () => {
-  assert.deepEqual(storedEps(file), [
-    { date: '2026-12-31', eps: 0.27 },
-    { date: '2027-03-31', eps: 0.4 },
+test('累計 EPS 相減得到單季，缺前一季時只保留累計', () => {
+  assert.deepEqual(toQuarterlyEps(storedEps(file)), [
+    { date: '2026-09-30', eps: null, cumulative: 1.23 },
+    { date: '2026-12-31', eps: 0.27, cumulative: 1.5 },
+    { date: '2027-03-31', eps: 0.4, cumulative: 0.4 },
+    { date: '2027-09-30', eps: null, cumulative: 0.9 },
   ])
+})
+
+test('FinMind 有單季時直接採用，還沒有的季度用累計減去前幾季', () => {
+  const merge = (history) =>
+    toQuarterlyEps(mergeRows(history, storedEps(file), (r) => r.date)).map(({ eps }) => eps)
+  const quarter = (date, eps) => ({ date, eps })
+  const first = quarter('2026-03-31', 0.3)
+  const second = quarter('2026-06-30', 0.4)
+  assert.deepEqual(merge([first, second, quarter('2026-09-30', 0.54)]).slice(0, 4), [0.3, 0.4, 0.54, 0.27])
+  assert.deepEqual(merge([first, second]).slice(0, 4), [0.3, 0.4, 0.53, 0.27])
+  // 第一季不明時，後面的單季不能用猜的
+  assert.deepEqual(merge([second]).slice(0, 3), [0.4, null, 0.27])
 })
 
 test('資料不夠長時寫出開始日期', () => {

@@ -49,6 +49,10 @@ export const formatMonth = (month: string) =>
 export const formatQuarter = (date: string) =>
   `${date.slice(0, 4)} Q${Math.ceil(Number(date.slice(5, 7)) / 3)}`
 
+/** 從年初累計到該季，2026-09-30 → 2026 前三季 */
+export const formatYearToDate = (date: string) =>
+  `${date.slice(0, 4)} ${['第一季', '上半年', '前三季', '全年'][Math.ceil(Number(date.slice(5, 7)) / 3) - 1]}`
+
 /** 漲跌同時用箭頭和正負號表示，不只靠顏色 */
 export function formatChange(change: number | null, percent: number | null): string {
   if (change === null || percent === null) return '除權息或無參考價，不計漲跌'

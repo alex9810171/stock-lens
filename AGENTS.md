@@ -13,7 +13,8 @@
 - 已完成：累積的資料已推送到 `data` 分支，GitHub Actions 每個交易日自動更新。執行結果看 GitHub 的 Actions 頁面。2026-12-25 手動執行成功，GitHub 連得到證交所。
 - 已完成：「每股盈餘」算不出單季時，先顯示證交所公告的累計數字。
 - 待確認：自動把新資料存進 `data` 分支還沒有實際發生過。2026-12-28（週一）21:23 之後，看 `data` 分支有沒有新的「Update market data」commit。
-- 尚未開始：部署。下一步是寫好部署流程，先不啟用，等上一項確認後再公開上線。
+- 已寫好、尚未啟用：部署流程 `.github/workflows/deploy.yml`。在乾淨的 clone 照同樣步驟建置過，還沒有在 GitHub 上實際發布過。
+- 下一步：等上一項確認後，由使用者決定是否公開 repo，再照「啟用部署」的步驟上線。
 
 ## 已決定
 
@@ -39,6 +40,27 @@
 - GitHub 免費帳號的 repo 必須是公開的，才能使用 Pages。
 - Pages 網站上限 1 GB，每月流量軟性上限 100 GB，不能用來經營線上生意。
 - 這個 repo 使用 SHA-1 格式。GitHub 的 SHA-256 repo 仍在公開預覽，而且未確認 Pages 是否支援。
+
+### 部署流程
+
+`.github/workflows/deploy.yml` 依序安裝套件、執行測試、建置公開版，再發布到 Pages。以下情況會執行：
+
+- 程式推送到 `main`，只改 `.md` 檔時除外。
+- 「Update market data」執行完畢，不論成功或失敗。更新流程推送到 `data` 分支的 commit 不會觸發其他流程，所以接在它後面執行。
+- 在 Actions 頁面手動執行。
+
+repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions 頁面會顯示灰色的 Skipped，這是正常的。
+
+### 啟用部署
+
+以下都在 GitHub 網頁上操作，要由使用者決定並執行：
+
+1. 把 repo 改成公開：Settings → General → Danger Zone → Change visibility。公開後，所有 commit 的作者 email 也會公開。
+2. 選擇發布方式：Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
+3. 打開開關：Settings → Secrets and variables → Actions → Variables 分頁，新增 `DEPLOY_PAGES`，值是 `true`。
+4. 發布第一次：Actions → Deploy site → Run workflow。完成後網址是 `https://alex9810171.github.io/stock-lens/`。
+
+要暫停自動發布時，把 `DEPLOY_PAGES` 改成 `false`。已經發布的網站會留著，要下架請到 Settings → Pages 取消發布。
 
 ## 資料來源
 
@@ -126,6 +148,7 @@
 | `src/lib/questions.ts` | 「問 AI」的建議問題，依目前功能不同 |
 | `src/lib/aiPrompt.ts` | 產生要貼給 AI 的文字 |
 | `src/lib` 其他檔案 | 計算、搜尋和顯示格式 |
+| `.github/workflows` | `update-data.yml` 每天更新資料，`deploy.yml` 建置並發布網站 |
 | `scripts` | 在電腦或 GitHub Actions 上執行的資料更新，不會進到網頁。`parse-twse.ts` 是證交所的欄位和格式，`store.ts` 是存檔規則 |
 | `tests` | 測試 |
 

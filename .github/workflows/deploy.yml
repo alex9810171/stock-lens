@@ -1,0 +1,68 @@
+name: Deploy site
+
+# 建置公開版，發布到 GitHub Pages。
+# 預設不啟用：repo 變數 DEPLOY_PAGES 是 true 才會執行，否則整個流程會略過。啟用步驟寫在 AGENTS.md。
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  # 每天的資料更新結束後，用最新的資料重新建置。
+  # 更新流程推送的 commit 不會觸發其他流程，所以要接在它後面執行
+  workflow_run:
+    workflows: [Update market data]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 一次只發布一個版本，後來的排隊等候
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    # 資料更新失敗時仍然建置，因為其他成功的資料已經存檔
+    if: ${{ vars.DEPLOY_PAGES == 'true' && github.event.workflow_run.conclusion != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: data
+          path: data
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install
+        run: npm ci
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

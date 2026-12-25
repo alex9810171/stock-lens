@@ -1,4 +1,4 @@
-// FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 會使用。
+// FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 和 scripts/save-history.ts 會使用。
 import {
   quarterIndex,
   type EpsRecord,
@@ -14,8 +14,7 @@ const API = 'https://api.finmindtrade.com/api/v4/data'
 // 存的是 Promise，所以同時發出的相同查詢也只會送出一次。
 const cache = new Map<string, Promise<unknown[]>>()
 
-function fetchRows<Row>(dataset: string, code: string, startDate: string): Promise<Row[]> {
-  const url = `${API}?${new URLSearchParams({ dataset, data_id: code, start_date: startDate })}`
+function requestOnce(url: string): Promise<unknown[]> {
   let rows = cache.get(url)
   if (!rows) {
     rows = requestRows(url)
@@ -23,7 +22,20 @@ function fetchRows<Row>(dataset: string, code: string, startDate: string): Promi
     // 失敗的結果不保留，按「重新載入」時才會再查詢
     rows.catch(() => cache.delete(url))
   }
-  return rows as Promise<Row[]>
+  return rows
+}
+
+/** 送出查詢並取得資料。網頁使用 requestOnce，批次下載時改用會控制速度的版本。 */
+export type RequestRows = (url: string) => Promise<unknown[]>
+
+function fetchRows<Row>(
+  dataset: string,
+  code: string,
+  startDate: string,
+  request: RequestRows = requestOnce,
+): Promise<Row[]> {
+  const url = `${API}?${new URLSearchParams({ dataset, data_id: code, start_date: startDate })}`
+  return request(url) as Promise<Row[]>
 }
 
 async function requestRows(url: string): Promise<unknown[]> {
@@ -31,7 +43,7 @@ async function requestRows(url: string): Promise<unknown[]> {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`FinMind 回應錯誤（HTTP ${response.status}）。`)
 
-    const body: { data?: unknown } = await response.json()
+    const body = (await response.json()) as { data?: unknown }
     if (!Array.isArray(body.data)) throw new Error('FinMind 回傳的資料格式不正確。')
     return body.data
   } catch (error) {
@@ -69,8 +81,8 @@ export const parsePrices = (rows: PriceRow[]): PriceRecord[] =>
     change: row.spread,
   }))
 
-export const fetchPrices = async (code: string, startDate: string) =>
-  parsePrices(await fetchRows<PriceRow>('TaiwanStockPrice', code, startDate))
+export const fetchPrices = async (code: string, startDate: string, request?: RequestRows) =>
+  parsePrices(await fetchRows<PriceRow>('TaiwanStockPrice', code, startDate, request))
 
 /** TaiwanStockPER 的一筆資料 */
 interface ValuationRow {
@@ -89,8 +101,8 @@ export const parseValuations = (rows: ValuationRow[]): Valuation[] =>
     dividendYield: row.dividend_yield,
   }))
 
-export const fetchValuations = async (code: string, startDate: string) =>
-  parseValuations(await fetchRows<ValuationRow>('TaiwanStockPER', code, startDate))
+export const fetchValuations = async (code: string, startDate: string, request?: RequestRows) =>
+  parseValuations(await fetchRows<ValuationRow>('TaiwanStockPER', code, startDate, request))
 
 /** TaiwanStockMonthRevenue 的一筆資料 */
 interface RevenueRow {
@@ -106,8 +118,8 @@ export const parseMonthlyRevenue = (rows: RevenueRow[]): MonthlyRevenue[] =>
     revenue: row.revenue,
   }))
 
-export const fetchMonthlyRevenue = async (code: string, startDate: string) =>
-  parseMonthlyRevenue(await fetchRows<RevenueRow>('TaiwanStockMonthRevenue', code, startDate))
+export const fetchMonthlyRevenue = async (code: string, startDate: string, request?: RequestRows) =>
+  parseMonthlyRevenue(await fetchRows<RevenueRow>('TaiwanStockMonthRevenue', code, startDate, request))
 
 /** TaiwanStockFinancialStatements 的一筆資料，每個會計項目各一筆 */
 interface StatementRow {
@@ -134,8 +146,10 @@ export function parseQuarterlyEps(rows: StatementRow[]): EpsRecord[] {
   return mayBeHalfYear ? run.slice(1) : run
 }
 
-export const fetchQuarterlyEps = async (code: string, startDate: string) =>
-  parseQuarterlyEps(await fetchRows<StatementRow>('TaiwanStockFinancialStatements', code, startDate))
+export const fetchQuarterlyEps = async (code: string, startDate: string, request?: RequestRows) =>
+  parseQuarterlyEps(
+    await fetchRows<StatementRow>('TaiwanStockFinancialStatements', code, startDate, request),
+  )
 
 /** TaiwanStockInstitutionalInvestorsBuySell 的一筆資料，每天每種法人各一筆 */
 interface InstitutionalRow {
@@ -167,7 +181,12 @@ export function parseInstitutional(rows: InstitutionalRow[]): InstitutionalDay[]
   return [...days.values()]
 }
 
-export const fetchInstitutional = async (code: string, startDate: string) =>
+export const fetchInstitutional = async (code: string, startDate: string, request?: RequestRows) =>
   parseInstitutional(
-    await fetchRows<InstitutionalRow>('TaiwanStockInstitutionalInvestorsBuySell', code, startDate),
+    await fetchRows<InstitutionalRow>(
+      'TaiwanStockInstitutionalInvestorsBuySell',
+      code,
+      startDate,
+      request,
+    ),
   )

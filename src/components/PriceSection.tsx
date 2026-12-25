@@ -8,6 +8,7 @@ import {
   formatPrice,
 } from '../lib/format.ts'
 import { trailingEps } from '../lib/fundamentals.ts'
+import { HISTORY_MONTHS } from '../lib/history.ts'
 import { changePercent, movingAverage, yearRange, type DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
 import { describe, type StockSources } from '../lib/useStock.ts'
@@ -30,6 +31,8 @@ const RANGES = [
   { label: '6 個月', value: 6 },
   { label: '1 年', value: 12 },
   { label: '3 年', value: 36 },
+  { label: '10 年', value: 120 },
+  { label: '全部', value: HISTORY_MONTHS.prices },
 ]
 
 const TABLE_DAYS = 60

@@ -12,6 +12,9 @@
 - 已完成：每天下載並累積證交所開放資料，網站也能讀取。累積從 2026-12-23 的資料開始。
 - 已完成：累積的資料已推送到 `data` 分支，GitHub Actions 每個交易日自動更新。執行結果看 GitHub 的 Actions 頁面。2026-12-25 手動執行成功，GitHub 連得到證交所。
 - 已完成：「每股盈餘」算不出單季時，先顯示證交所公告的累計數字。
+- 已完成：FinMind 的完整歷史資料可以存進專案的 `history` 資料夾，本機網站優先讀取。走勢圖增加「10 年」和「全部」。
+- 進行中：下載全部上市股票的歷史資料，2026-12-25 12:28 開始，約需 24 小時。中斷後執行 `npm run save-history` 會接著下載。
+- 已寫好、預設關閉：公開版由訪客的瀏覽器向 FinMind 查詢歷史資料，開關是 `PUBLIC_FINMIND`。等 FinMind 回信同意後才能打開，見「公開網站的歷史資料」。
 - 待確認：自動把新資料存進 `data` 分支還沒有實際發生過。2026-12-28（週一）21:23 之後，看 `data` 分支有沒有新的「Update market data」commit。
 - 已寫好、尚未啟用：部署流程 `.github/workflows/deploy.yml`。在乾淨的 clone 照同樣步驟建置過，還沒有在 GitHub 上實際發布過。
 - 下一步：等上一項確認後，由使用者決定是否公開 repo，再照「啟用部署」的步驟上線。
@@ -26,7 +29,7 @@
 - AI 分析不使用付費 API。「問 AI」欄只整理問題和數據並複製，由使用者自己的 AI 工具回答，不在網頁裡顯示回答。
 - 累積的資料放在同一個 repo 的 `data` 分支，`main` 只放程式。
 - 三大法人買賣超沒有開放資料，公開的網站不顯示這一項，本機繼續用 FinMind。
-- 本機點開某個功能，才向 FinMind 查詢該功能的歷史資料。
+- 本機優先使用 `history` 資料夾的歷史資料，點開某個功能時，只向 FinMind 查詢存檔之後的新資料。還沒存檔的股票才查詢完整歷史。
 - Node.js 使用免安裝版，不改系統 PATH，不裝全域套件。
 - 盡量不使用會在使用者資料夾留下檔案的套件，真的需要時先詢問。
 
@@ -67,7 +70,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 | 來源 | 用途 |
 |---|---|
 | 證交所開放資料 | 每天累積，本機和公開的網站都使用 |
-| FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料和三大法人，只在本機使用 |
+| FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料和三大法人。本機使用，公開版的開關預設關閉 |
 
 ### 證交所開放資料
 
@@ -95,7 +98,8 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 - 查詢範例：`?dataset=TaiwanStockPrice&data_id=2330&start_date=2021-12-23`
 - 流量上限：沒有 token 每小時 300 次，有 token 每小時 600 次。開一檔股票會查詢 2 次（股價和 EPS），沒有 token 時每小時約可看 150 檔。本益比、月營收、三大法人點開時各多查 1 次，「問 AI」附上數據時會查詢還沒載入的項目。重新整理頁面也會重新計算。
-- 查詢次數用完時，FinMind 回應 402 但沒有 CORS 標頭，瀏覽器會當成連線失敗，程式無法區分這兩種情況。這時畫面改為顯示累積的資料，並說明原因。大量測試前要先估算次數。
+- 短時間內累積大量 4xx（包含超額的 402）會被[封鎖 IP](https://finmind.github.io/BanIPPolicy/) 30 分鐘，所以失敗時不能一直重試。每週日 00:00 到 03:00 是維護時間。
+- 查詢次數用完時，FinMind 回應 402 但沒有 CORS 標頭，瀏覽器會當成連線失敗，程式無法區分這兩種情況。這時畫面改為顯示專案裡已有的資料，並說明原因。大量測試前要先估算次數。
 - FinMind 不需 token 就能用的資料集：`TaiwanStockPrice`、`TaiwanStockPER`、`TaiwanStockMonthRevenue`、`TaiwanStockFinancialStatements`、`TaiwanStockInstitutionalInvestorsBuySell`、`TaiwanStockDividend`。
 - `TaiwanStockPriceAdj`（還原股價）要付費，所以 K 線是未還原的價格，除權息日會出現跳空。
 - `TaiwanStockPrice` 在沒有成交價的日子，開高低收都是 0，程式會略過這些日子。
@@ -112,10 +116,33 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 - **可以公開展示**：每日股價、本益比、月營收、EPS 四種證交所開放資料，都採[政府資料開放授權條款第 1 版](https://data.gov.tw/license)。條款要求標明來源，沒有標明就視為沒有取得授權，所以網頁左下角和 `data` 分支的說明都不能移除。
 - **不能公開展示**：上市股票的三大法人買賣超。證交所 2026-02-03 [回覆](https://data.gov.tw/suggests/137032)，這是對外販售的資料，沒有授權開放。
-- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。只在本機使用，也不能用它的歷史資料補進 `data` 分支。
+- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。目前只在本機使用，也不能用它的歷史資料補進 `data` 分支。`history` 資料夾同樣不能提交到 git，也不能放進 `public`，否則會跟著公開版發布。
 - **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
 - **尚未確認**：開始累積之前的歷史資料能否公開展示，要問證交所。沒有取得授權前，公開的網站只有累積的部分。
 - 其他要公開的資料集，上線前要逐一確認授權。
+
+### 公開網站的歷史資料
+
+使用者希望公開網站也能看到完整歷史。2026-12-25 查證的結果：
+
+- **最可行，等 FinMind 確認**：由訪客的瀏覽器直接向 FinMind 查詢，網站不存檔也不轉送。FinMind 的[商業使用 Q&A](https://finmind.github.io/CommercialUse/)說明，個人沒有盈利的網站「Sponsor 即可」，[方案頁](https://finmind.github.io/Pricing/)則把非商業的 web／app 也列在免費方案。兩頁說法不同，而且免責聲明要求使用者自行確認來源機關的授權，所以要先寫信到 finmind.tw@gmail.com 確認。程式已經寫好，得到同意前開關要保持關閉。
+- **不可行**：把 FinMind 的資料存成檔案放上網站或 `data` 分支。不論哪個方案，都禁止再散布原始資料。
+- **不可行**：購買證交所 [Data E-Shop](https://eshop.twse.com.tw/zh/) 的「每日收盤行情」。「外部使用」只能傳給自己的資訊用戶，公開或放上網路要事前書面同意，違約金 20 萬元。
+- **不可行**：TradingView 的免費嵌入圖表不支援台股，實測 `TWSE:2330` 顯示無法使用。
+- **沒有歷史**：證交所 OpenAPI 的個股資料都只有最新一期。政府資料開放平臺的「歷史資料專區」是已下架的資料集，不是舊資料。
+
+FinMind 回信同意後，打開開關的步驟：
+
+1. 把回信內容的重點和日期記在這裡。
+2. Settings → Secrets and variables → Actions → Variables 分頁，新增 `PUBLIC_FINMIND`，值是 `true`。
+3. Actions → Deploy site → Run workflow，重新建置。改了變數不會自動生效。
+
+要關閉時改成 `false`，再重新建置一次。
+
+- 打開後，公開版會查詢股價、本益比、月營收和 EPS，不會讀取 `history`，也不會顯示三大法人。
+- 每位訪客用自己的 IP 計算每小時 300 次的額度。用完時改為顯示累積的資料，並說明原因。
+- 如果 FinMind 要求使用 Sponsor 的 token，不能直接打開：公開網頁裡的 token 任何人都看得到，要另外設計。
+- 在本機檢查打開後的樣子：設定環境變數 `VITE_PUBLIC_FINMIND=true` 再執行 `npm run build` 和 `npm run preview`。
 
 ## 累積資料的方式
 
@@ -128,7 +155,17 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - 重複執行不會產生重複資料。下載失敗、日期不合理，或有數值的股票比前一次少一成以上時，保留原本的資料。月營收和 EPS 是各公司陸續公布，所以逐檔合併，不刪除已經存好的公司。
 - CSV 可以更正已經存好的資料，OpenAPI 只補缺少的部分。
 - 每個交易日約增加 90 KB，一年約 22 MB。
-- `npm run build` 建置的是公開版，不會查詢 FinMind，也沒有三大法人。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
+- `npm run build` 建置的是公開版，沒有三大法人，預設也不會查詢 FinMind。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
+
+## 本機的歷史資料
+
+`npm run save-history` 從 FinMind 下載每檔股票的完整歷史，存成 `history/代號.json`，包含股價、本益比、月營收、單季 EPS 和三大法人。
+
+- 全部約 1,400 檔、6,100 次查詢。程式每小時最多查 260 次，留一些額度給網頁，所以約需 24 小時。下載期間電腦不能休眠。
+- 從成交金額最大的股票開始，已經存好的會略過，所以可以隨時中斷再接著下載。額度用完時會自動等待。
+- 指定代號會重新下載，例如 `npm run save-history 2330 0050`。急著看的股票可以先這樣下載。
+- 存檔之後的新資料由累積的證交所資料和 FinMind 補上，不必定期重新下載。
+- 這個資料夾不會透過 git 同步。另一台電腦要重新下載，或直接複製整個資料夾。
 
 ## 程式架構
 
@@ -141,9 +178,10 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 | `src/lib/route.ts` | 功能清單和網址格式，例如 `#2330/revenue` |
 | `src/lib/useStock.ts` | 載入一檔股票的所有資料，選單、視窗和重點數字共用 |
 | `src/lib/market.ts` | 決定每種資料從哪裡來，並合併兩個來源。畫面和 `promptData.ts` 都從這裡載入 |
-| `src/lib/source.ts` | 是否使用 FinMind，以及因此不同的說明文字 |
+| `src/lib/source.ts` | 區分本機版和公開版、是否使用 FinMind，以及因此不同的說明文字 |
 | `src/lib/finmind.ts` | FinMind 的查詢、快取、欄位名稱和資料特例，其他檔案不碰 FinMind 的格式 |
-| `src/lib/twse.ts`、`src/lib/stockFile.ts` | 載入累積的資料，以及檔案格式和轉換。`scripts` 也使用同一份格式定義 |
+| `src/lib/twse.ts` | 載入專案裡的檔案：累積的資料和 `history` 的歷史資料 |
+| `src/lib/stockFile.ts`、`src/lib/historyFile.ts` | 這兩種檔案的格式和轉換。`scripts` 也使用同一份格式定義 |
 | `src/lib/history.ts` | 每種資料的查詢範圍。畫面和 `promptData.ts` 要用相同範圍，才能共用查詢結果 |
 | `src/lib/questions.ts` | 「問 AI」的建議問題，依目前功能不同 |
 | `src/lib/aiPrompt.ts` | 產生要貼給 AI 的文字 |
@@ -152,7 +190,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 | `scripts` | 在電腦或 GitHub Actions 上執行的資料更新，不會進到網頁。`parse-twse.ts` 是證交所的欄位和格式，`store.ts` 是存檔規則 |
 | `tests` | 測試 |
 
-- 新增功能時：在 `finmind.ts` 加查詢和格式轉換，有開放資料時也加進 `stockFile.ts`，再到 `market.ts`、`history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加選單項目，再做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
+- 新增功能時：在 `finmind.ts` 加查詢和格式轉換，並加進 `historyFile.ts` 和 `save-history.ts`，有開放資料時也加進 `stockFile.ts`，再到 `market.ts`、`history.ts` 和 `useStock.ts` 加資料，在 `route.ts` 加選單項目，再做一個 `*Section.tsx` 放進 `StockPage`。要讓 AI 也看到，就一併加進 `promptData.ts` 和 `aiPrompt.ts`。
 - 版面有三種寬度：1180 px 以上是三欄；以下「問 AI」改成從右側滑出；760 px 以下選單變成上方分頁，整頁一起捲動。改版面後，1366×641 的筆電畫面也要確認不必捲動。
 - `scripts` 是 TypeScript，由 Node.js 直接執行，不必編譯，也不使用任何套件。`tests` 是 `.mjs`，沒有型別檢查。
 - `finmind.ts` 超過約 300 行時，依資料種類拆開。加入選股篩選或策略回測時，再依功能分資料夾並加入路由套件。
@@ -204,6 +242,7 @@ $env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
 | `npm run build-data` | 只把 `data` 資料夾轉成網站的格式 |
 | `npm run update-data` | 下載證交所最新資料到 `data` 資料夾，平常由 GitHub Actions 執行 |
 | `npm run update-stocks` | 更新搜尋用的股票清單 |
+| `npm run save-history` | 從 FinMind 下載歷史資料到 `history` 資料夾，可以指定代號 |
 
 ## 兩台電腦輪流開發
 

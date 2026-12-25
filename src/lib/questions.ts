@@ -1,5 +1,5 @@
 import type { ViewId } from './route.ts'
-import { USES_FINMIND } from './source.ts'
+import { IS_LOCAL } from './source.ts'
 
 export interface Suggestion {
   label: string
@@ -10,7 +10,7 @@ export interface Suggestion {
 export const SUMMARY: Suggestion = {
   label: '整理近況重點',
   question: `請整理這檔股票的近況。依序說明股價與均線、本益比、營收、EPS${
-    USES_FINMIND ? '、三大法人' : ''
+    IS_LOCAL ? '、三大法人' : ''
   }，最後列出彼此矛盾或值得進一步查證的地方。`,
 }
 

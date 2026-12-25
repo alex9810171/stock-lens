@@ -1,4 +1,4 @@
-import { USES_FINMIND } from './source.ts'
+import { IS_LOCAL } from './source.ts'
 
 /** 左側功能選單的項目，也是網址 # 後面的第二段，例如 #2330/revenue */
 const ALL_VIEWS = [
@@ -12,10 +12,10 @@ const ALL_VIEWS = [
 export type ViewId = (typeof ALL_VIEWS)[number]['id']
 
 /** 三大法人沒有開放資料，公開的網站不提供 */
-export const viewsFor = (usesFinmind: boolean) =>
-  ALL_VIEWS.filter(({ id }) => usesFinmind || id !== 'institutional')
+export const viewsFor = (isLocal: boolean) =>
+  ALL_VIEWS.filter(({ id }) => isLocal || id !== 'institutional')
 
-export const VIEWS = viewsFor(USES_FINMIND)
+export const VIEWS = viewsFor(IS_LOCAL)
 
 const DEFAULT_CODE = '2330'
 

@@ -16,6 +16,9 @@ npm-debug.log*
 /data/
 /public/data/twse/
 
+# FinMind history saved by scripts/save-history.ts. Its terms do not allow redistribution: never commit it
+/history/
+
 # Python
 __pycache__/
 *.py[cod]

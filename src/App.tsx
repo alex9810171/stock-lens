@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { StockPage } from './components/StockPage.tsx'
 import { StockSearch } from './components/StockSearch.tsx'
 import { parseRoute, routeTo } from './lib/route.ts'
-import { USES_FINMIND } from './lib/source.ts'
+import { IS_LOCAL, USES_FINMIND } from './lib/source.ts'
 import { loadStockList, type StockList } from './lib/stocks.ts'
 
 // 名稱和編號依照政府資料開放平臺。授權條款要求標明來源，不能移除
@@ -83,7 +83,13 @@ export function App() {
         )}
         <footer className="about">
           <p>本網站只整理公開資料，不構成投資建議。資料以臺灣證券交易所公告為準。</p>
-          {USES_FINMIND && <p>歷史數據和三大法人：FinMind（僅供本機使用）</p>}
+          {USES_FINMIND && (
+            <p>
+              {IS_LOCAL ? '歷史數據和三大法人' : '歷史數據'}：
+              <a href="https://finmindtrade.com/">FinMind</a>
+              {IS_LOCAL && '（僅供本機使用）'}
+            </p>
+          )}
           <details>
             <summary>開放資料：臺灣證券交易所</summary>
             {(list?.date ?? '2026').slice(0, 4)} 年

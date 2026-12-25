@@ -15,7 +15,8 @@
     "update-stocks": "node scripts/update-stocks.ts",
     "update-data": "node scripts/update-data.ts",
     "build-data": "node scripts/build-stock-files.ts",
-    "sync-data": "node scripts/sync-data.ts"
+    "sync-data": "node scripts/sync-data.ts",
+    "save-history": "node scripts/save-history.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",

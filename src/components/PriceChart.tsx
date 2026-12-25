@@ -49,8 +49,8 @@ export function PriceChart({ label, prices, averages, firstVisible, onHover }: P
         borderColor: '#e3e5e8',
         // 視窗寬度改變時保持同一段日期，而不是保持 K 線粗細
         lockVisibleTimeRangeOnResize: true,
-        // 預設下限 0.5 px，手機寬度放不下 3 年的資料
-        minBarSpacing: 0.1,
+        // 預設下限 0.5 px，放不下「全部」的三十多年資料
+        minBarSpacing: 0.02,
       },
       crosshair: { mode: 0 },
     })

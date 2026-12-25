@@ -9,7 +9,7 @@ import {
   loadValuations,
   type Loader,
 } from './market.ts'
-import { USES_FINMIND } from './source.ts'
+import { IS_LOCAL } from './source.ts'
 
 /** 查詢條件和畫面相同，所以已經載入的資料會直接使用，只查詢還沒載入或失敗的項目 */
 export async function loadPromptData(code: string, today: string): Promise<PromptData> {
@@ -23,7 +23,7 @@ export async function loadPromptData(code: string, today: string): Promise<Promp
     load(loadValuations, HISTORY_MONTHS.valuations),
     load(loadRevenue, HISTORY_MONTHS.revenue),
     load(loadEps, HISTORY_MONTHS.eps),
-    USES_FINMIND ? load(loadInstitutional, HISTORY_MONTHS.institutional) : undefined,
+    IS_LOCAL ? load(loadInstitutional, HISTORY_MONTHS.institutional) : undefined,
   ])
   return { prices, valuations, revenue, eps, institutional }
 }

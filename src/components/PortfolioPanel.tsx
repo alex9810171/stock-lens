@@ -76,7 +76,8 @@ function HoldingRows({ portfolio, code, directory }: {
   const { holdings } = usePortfolio(portfolio)
   if (holdings.length === 0) return null
   return (
-    <>
+    // 手機上隱藏，因為下方的表格就有相同的內容
+    <div className="side-holdings">
       <p className="side-title">「{portfolio.name}」的持股</p>
       {holdings.map(({ code: item, market }) => (
         <StockRow
@@ -92,6 +93,6 @@ function HoldingRows({ portfolio, code, directory }: {
           current={item === code}
         />
       ))}
-    </>
+    </div>
   )
 }

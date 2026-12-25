@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseBalanceSheets, parseMargin, parseSplits, parseStatements } from '../src/lib/finmind.ts'
+import {
+  parseBalanceSheets,
+  parseDividends,
+  parseMargin,
+  parseSplits,
+  parseStatements,
+} from '../src/lib/finmind.ts'
 import { shortRatio } from '../src/lib/margin.ts'
 import { toFinancials } from '../src/lib/statements.ts'
 import { buildBand } from '../src/lib/valuationBand.ts'
@@ -41,6 +47,19 @@ test('金融業沒有毛利時是空的，沒有揭露母公司淨利時用稅�
   const [row] = toFinancials([income(0, null, { grossProfit: null, operatingIncome: null })], [])
   assert.deepEqual([row.grossMargin, row.operatingMargin, row.roe], [null, null, null])
   near(row.netMargin, 32)
+})
+
+test('上市和上櫃的除權息寫法不同，統一成相同的種類', () => {
+  const row = (date, kind) => ({
+    date,
+    before_price: 100,
+    after_price: 95,
+    stock_and_cache_dividend: 5,
+    stock_or_cache_dividend: kind,
+  })
+  const kinds = ['息', '權', '權息', '除息', '除權', '除權息', '息權']
+  const rows = kinds.map((kind, index) => row(`2026-01-0${index + 1}`, kind))
+  assert.deepEqual(parseDividends(rows).map(({ kind }) => kind), ['息', '權', '權息', '息', '權', '權息', '權息'])
 })
 
 test('讀取損益表、資產負債表、融資融券和分割紀錄', () => {

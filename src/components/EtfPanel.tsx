@@ -23,6 +23,11 @@ export function EtfPanel({ directory }: { directory: Directory }) {
   const codes = useMemo(() => list.filter(({ loaded }) => loaded).map(({ code }) => code), [list])
   const { data } = useSeries(codes, ETF_MONTHS)
 
+  // 已勾選的排最前面，手機上不用左右捲動去找
+  const shown = list
+    .filter(({ market }) => filter === 'all' || market === filter)
+    .sort((a, b) => Number(slots.includes(b.code)) - Number(slots.includes(a.code)))
+
   return (
     <div className="side-section">
       <div className="side-head">
@@ -35,9 +40,7 @@ export function EtfPanel({ directory }: { directory: Directory }) {
         <span>最多 {MAX_ETFS} 檔</span>
       </div>
       <div className="side-list" role="group" aria-label="要比較的 ETF">
-        {list
-          .filter(({ market }) => filter === 'all' || market === filter)
-          .map(({ code, name }) => {
+        {shown.map(({ code, name }) => {
             const slot = slots.indexOf(code)
             const latest = data.get(code)?.prices.at(-1)
             const percent = latest ? changePercent(latest) : null

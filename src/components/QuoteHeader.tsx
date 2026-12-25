@@ -7,6 +7,7 @@ import { changePercent, type DailyPrice } from '../lib/prices.ts'
 import type { Stock } from '../lib/stocks.ts'
 import type { StockSource } from '../lib/useStockData.ts'
 import { externalLinks } from '../lib/externalLinks.ts'
+import { Icon } from './Icon.tsx'
 import { Menu } from './Menu.tsx'
 import { WatchButton } from './WatchButton.tsx'
 
@@ -33,8 +34,8 @@ export function QuoteHeader({ stock, source: { state }, from, directory }: Props
             {formatChange(latest.change, changePercent(latest))}
           </span>
           <span className="muted">
-            {CURRENCY_NAMES[currencyOf(stock.code)]}・
-            {stock.market === 'us' ? `美東 ${latest.date}` : latest.date} 收盤
+            {stock.market === 'us' && `${CURRENCY_NAMES[currencyOf(stock.code)]}・美東 `}
+            {latest.date} 收盤
           </span>
         </>
       )}
@@ -50,7 +51,8 @@ export function QuoteHeader({ stock, source: { state }, from, directory }: Props
             <QuickTrade code={stock.code} directory={directory} />
           </Suspense>
         )}
-        <Menu label="其他網站 ▾" title="在其他網站看新聞和即時報價">
+        <Menu label={<Icon name="more" />} title="在其他網站看新聞和即時報價" iconOnly>
+          <p className="menu-title">在其他網站查看</p>
           {externalLinks(stock).map(({ name, url }) => (
             <a key={name} className="menu-item" href={url} target="_blank" rel="noreferrer">
               {name}

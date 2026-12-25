@@ -15,6 +15,18 @@ const SPLIT_WITHIN_DAYS = 30
 /** 美國公司配息給外國人，一般先扣 30% 稅 */
 export const US_DIVIDEND_TAX = 0.3
 
+/**
+ * 由分割前後的價格推算 1 股變成幾股。
+ * 參考價只到小數 2 位，除出來會是 4.0002 這種數字，很接近整數或 0.5 的倍數時取整。
+ */
+export function splitRatio(before: number, after: number): number {
+  const isMerge = before < after
+  const size = isMerge ? after / before : before / after
+  const nice = Math.round(size * 2) / 2
+  const exact = Math.abs(size - nice) / size < 0.004 ? nice : size
+  return Number((isMerge ? 1 / exact : exact).toFixed(6))
+}
+
 const cents = (value: number) => Math.round(value * 100) / 100
 
 /** 某一天開盤前持有的股數 */
@@ -69,7 +81,7 @@ export function suggestTrades(
       if (isReduction || date <= first || sharesBefore(all, code, date) <= 0) continue
       if (take(known.split, daysBefore(date, SPLIT_WITHIN_DAYS), later(date, SPLIT_WITHIN_DAYS))) continue
       const common = base(date)
-      if (common) add({ ...common, kind: 'split', ratio: Number((before / after).toFixed(6)) })
+      if (common) add({ ...common, kind: 'split', ratio: splitRatio(before, after) })
     }
     for (const { date, kind, before, after, value } of dividends) {
       if (date <= first) continue
@@ -81,7 +93,8 @@ export function suggestTrades(
       const common = base(date)
       if (!common) continue
       if (isCash) {
-        const amount = cents(shares * value)
+        // 台股的現金股利發放到元，元以下捨去
+        const amount = isUs ? cents(shares * value) : Math.floor(shares * value + 1e-6)
         if (amount <= 0) continue
         add({ ...common, kind: 'cash', amount, tax: isUs ? cents(amount * US_DIVIDEND_TAX) : 0 })
       } else {

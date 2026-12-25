@@ -1,7 +1,7 @@
 // FinMind 的查詢方式、欄位名稱和資料特例都集中在這裡，只有 market.ts 和 scripts/save-history.ts 會使用。
 import { createCache } from './cache.ts'
 import { ReportedError, reportProblem } from './dataStatus.ts'
-import type { DividendRecord, SplitRecord } from './dividends.ts'
+import { toDividendKind, type DividendRecord, type SplitRecord } from './dividends.ts'
 import {
   quarterIndex,
   type EpsRecord,
@@ -269,7 +269,7 @@ export const parseDividends = (rows: DividendRow[]): DividendRecord[] =>
   rows
     .map((row) => ({
       date: row.date,
-      kind: row.stock_or_cache_dividend as DividendRecord['kind'],
+      kind: toDividendKind(row.stock_or_cache_dividend),
       before: row.before_price,
       after: row.after_price,
       value: row.stock_and_cache_dividend,

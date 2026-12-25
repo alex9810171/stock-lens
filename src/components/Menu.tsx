@@ -6,11 +6,13 @@ interface Props {
   title?: string
   /** 只顯示文字，不畫按鈕外框 */
   plain?: boolean
+  /** 按鈕只有圖示 */
+  iconOnly?: boolean
   children: ReactNode
 }
 
 /** 按一下展開的選單，點外面或按 Esc 關閉 */
-export function Menu({ label, title, plain, children }: Props) {
+export function Menu({ label, title, plain, iconOnly, children }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -38,7 +40,7 @@ export function Menu({ label, title, plain, children }: Props) {
     <div className="menu" ref={root}>
       <button
         type="button"
-        className={plain ? 'link' : 'button'}
+        className={plain ? 'link' : iconOnly ? 'button icon-button' : 'button'}
         ref={button}
         aria-expanded={open}
         aria-controls={id}

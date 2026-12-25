@@ -190,9 +190,17 @@ function Suggestions({ portfolio, summary, directory }: {
     showToast(`已加入 ${trades.length} 筆。`, () => changeTrades(portfolio.id, () => before))
   }
 
+  const splits = [
+    ...new Set(
+      suggestions.filter(({ kind }) => kind === 'split').map(({ code }) => stockOf(directory, code).name),
+    ),
+  ]
   return (
-    <details className="suggestions-box">
-      <summary>持股期間有 {suggestions.length} 筆除權息或分割還沒記錄</summary>
+    <details className={splits.length > 0 ? 'suggestions-box warning' : 'suggestions-box'}>
+      <summary>
+        持股期間有 {suggestions.length} 筆除權息或分割還沒記錄
+        {splits.length > 0 && `。${splits.join('、')}分割過，加入之前股數和損益不正確`}
+      </summary>
       <p className="muted">
         依除權息紀錄和當時的股數推算。現金股利是稅前金額，日期是除息日，加入後可以修改。美股先扣 30% 稅。
       </p>

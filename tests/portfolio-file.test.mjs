@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { readBackup, writeBackup } from '../scripts/portfolio-backup.ts'
 import { parsePortfolioData, readExport, toExport } from '../src/lib/portfolioFile.ts'
-import { sharesBefore, suggestTrades } from '../src/lib/portfolioSuggestions.ts'
+import { sharesBefore, splitRatio, suggestTrades } from '../src/lib/portfolioSuggestions.ts'
 
 let id = 0
 const newId = () => String((id += 1))
@@ -82,6 +82,27 @@ test('找出還沒記錄的配息和分割，股數用除息前一天的持股',
     { date: '2026-06-16', code: '2330', rate: 1, kind: 'cash', amount: 6000, tax: 0 },
     { date: '2026-09-01', code: '2330', rate: 1, kind: 'split', ratio: 4 },
   ])
+})
+
+test('分割比例由四捨五入過的參考價還原成整數', () => {
+  // 2025 到 2026 年實際的分割、反分割和面額變更
+  const cases = [
+    [188.65, 47.16, 4],
+    [443.15, 20.14, 22],
+    [109.5, 27.38, 4],
+    [90.6, 36.24, 2.5],
+    [214.75, 26.84, 8],
+    [3.28, 22.96, 0.142857],
+    [2.04, 12.23, 0.166667],
+    [245.3, 35.04, 7],
+  ]
+  for (const [before, after, ratio] of cases) assert.equal(splitRatio(before, after), ratio, `${before} → ${after}`)
+})
+
+test('台股現金股利捨去到元，美股到分', () => {
+  const trades = [buy('2026-01-05', '2330', 200)]
+  const [cash] = suggest(trades, events('2330', [dividend('2026-03-17', 6.00003573)]))
+  assert.equal(cash.amount, 1200)
 })
 
 test('已經記錄的不再建議，一筆紀錄只對應一次配息', () => {

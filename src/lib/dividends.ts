@@ -15,6 +15,12 @@ export interface DividendRecord {
   value: number
 }
 
+/** 上市寫「息」「權」「權息」，上櫃寫「除息」「除權」「除權息」，統一成上市的寫法 */
+export function toDividendKind(text: string): DividendRecord['kind'] {
+  const [hasStock, hasCash] = [text.includes('權'), text.includes('息')]
+  return hasStock && hasCash ? '權息' : hasStock ? '權' : '息'
+}
+
 /** 股票分割、反分割、面額變更或減資。前後價格的比例就是調整比例 */
 export interface SplitRecord {
   /** 恢復交易日 */

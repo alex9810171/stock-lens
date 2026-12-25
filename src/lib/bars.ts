@@ -3,9 +3,9 @@ import type { DailyPrice } from './prices.ts'
 export type BarSize = 'day' | 'week' | 'month'
 
 export const BAR_SIZES: { value: BarSize; label: string }[] = [
-  { value: 'day', label: '日 K' },
-  { value: 'week', label: '週 K' },
-  { value: 'month', label: '月 K' },
+  { value: 'day', label: '日' },
+  { value: 'week', label: '週' },
+  { value: 'month', label: '月' },
 ]
 
 export const BAR_NAMES: Record<BarSize, string> = { day: '日', week: '週', month: '月' }

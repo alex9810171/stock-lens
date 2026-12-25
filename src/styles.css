@@ -243,13 +243,19 @@ button.menu-item {
   fill: currentColor;
 }
 
-.watch {
-  padding-inline: 10px 14px;
+.icon-button {
+  padding: 6px;
 }
 
-.watch .icon {
-  width: 16px;
-  height: 16px;
+.icon-button .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.menu-title {
+  padding: 4px 10px;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 
 /* 視窗和表單 */
@@ -1389,6 +1395,10 @@ thead th {
   border-radius: 10px;
 }
 
+.suggestions-box.warning {
+  background: var(--notice);
+}
+
 .suggestions-box summary {
   cursor: pointer;
 }
@@ -1786,8 +1796,25 @@ thead th {
     padding-block: 10px 8px;
   }
 
+  .quote {
+    gap: 2px 12px;
+  }
+
+  .quote h1 {
+    font-size: 1.125rem;
+  }
+
   .quote strong {
-    font-size: 1.625rem;
+    font-size: 1.5rem;
+  }
+
+  .pill {
+    padding: 2px 10px;
+    font-size: 0.875rem;
+  }
+
+  .choices button {
+    padding: 3px 11px;
   }
 
   .window {
@@ -1881,10 +1908,8 @@ thead th {
     margin: 0;
   }
 
-  .side-title {
-    align-self: center;
-    max-width: 96px;
-    padding: 0 4px;
+  .side-holdings {
+    display: none;
   }
 
   .side-list .row {
@@ -1894,7 +1919,7 @@ thead th {
   }
 
   .side-list .row.check {
-    width: 172px;
+    width: 196px;
   }
 
   .side-list .row[aria-current] {

@@ -93,7 +93,9 @@ export function PriceChart(props: Props) {
       rightPriceScale: {
         borderVisible: false,
         // 寬度固定，上下排列的圖表才會對齊
-        minimumWidth: 58,
+        minimumWidth: 68,
+        // 不畫超出邊界、只露出一半的刻度文字
+        entireTextOnly: true,
         scaleMargins: { top: marks?.length ? 0.14 : 0.06, bottom: 0.06 },
       },
       timeScale: {
@@ -177,7 +179,6 @@ export function PriceChart(props: Props) {
           : { time: bar.date },
       ),
     )
-    // 不畫超出邊界、只露出一半的刻度文字
     volume.priceScale().applyOptions({ entireTextOnly: true, scaleMargins: { top: 0.1, bottom: 0 } })
 
     panes?.forEach(({ lines: paneLines, histogram, range }, index) => {

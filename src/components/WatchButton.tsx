@@ -12,8 +12,10 @@ export function WatchButton({ code, name }: { code: string; name: string }) {
   return (
     <button
       type="button"
-      className="button toggle watch"
+      className="button toggle icon-button"
       aria-pressed={saved}
+      aria-label={saved ? '已加入自選股' : '加入自選股'}
+      title={saved ? `從「${list.name}」移除` : `加入「${list.name}」`}
       onClick={() => {
         if (saved) {
           removeFromList(market, list.id, code)
@@ -25,7 +27,6 @@ export function WatchButton({ code, name }: { code: string; name: string }) {
       }}
     >
       <Icon name={saved ? 'starred' : 'star'} />
-      <span>{saved ? '已自選' : '自選'}</span>
     </button>
   )
 }

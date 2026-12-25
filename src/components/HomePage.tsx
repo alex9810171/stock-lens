@@ -326,7 +326,7 @@ function Mine({ directory }: { directory: Directory }) {
       <div className="card-head">
         <h2>我的自選股</h2>
       </div>
-      {codes.length === 0 && <p className="muted">還沒有自選股。打開一檔股票，按「自選」就會加入。</p>}
+      {codes.length === 0 && <p className="muted">還沒有自選股。打開一檔股票，按星星就會加入。</p>}
       <div className="home-rows">
         {codes.map((code) => {
           const stock = stockOf(directory, code)

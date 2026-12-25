@@ -48,12 +48,12 @@ const PriceChart = lazy(() =>
 )
 
 const RANGES = [
-  { label: '1 月', value: 1 },
-  { label: '3 月', value: 3 },
-  { label: '6 月', value: 6 },
-  { label: '1 年', value: 12 },
-  { label: '3 年', value: 36 },
-  { label: '10 年', value: 120 },
+  { label: '1月', value: 1 },
+  { label: '3月', value: 3 },
+  { label: '6月', value: 6 },
+  { label: '1年', value: 12 },
+  { label: '3年', value: 36 },
+  { label: '10年', value: 120 },
   { label: '全部', value: HISTORY_MONTHS.prices },
 ]
 
@@ -201,10 +201,11 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
         <>
           {(stock.market === 'us' || dividends.length > 0) && (
             <ToggleButton
+              title="在除權息日標線"
               pressed={options.dividends}
               onChange={(value) => updateSettings({ dividends: value })}
             >
-              顯示配息
+              配息
             </ToggleButton>
           )}
           <ChoiceButtons

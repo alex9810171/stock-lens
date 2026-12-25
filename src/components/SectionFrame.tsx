@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChoiceButtons } from './ChoiceButtons.tsx'
+import { Icon } from './Icon.tsx'
 
 interface Props {
   label: string
@@ -12,24 +12,27 @@ interface Props {
   note: ReactNode
 }
 
-const MODES = [
-  { value: 'chart', label: '圖表' },
-  { value: 'table', label: '表格' },
-]
-
 /** 中間視窗的共同外框，用按鈕切換圖表和表格，避免上下捲動 */
 export function SectionFrame({ label, lead, tools, chart, table, note }: Props) {
-  const [mode, setMode] = useState('chart')
+  const [isTable, setIsTable] = useState(false)
   return (
     <section className="window" aria-label={label}>
       <div className="window-head">
         <div className="lead">{lead}</div>
         <div className="tools">
-          {mode === 'chart' && tools}
-          <ChoiceButtons label="顯示方式" options={MODES} value={mode} onChange={setMode} />
+          {!isTable && tools}
+          <button
+            type="button"
+            className="button icon-button"
+            aria-label={isTable ? '改看圖表' : '改看表格'}
+            title={isTable ? '改看圖表' : '改看表格'}
+            onClick={() => setIsTable(!isTable)}
+          >
+            <Icon name={isTable ? 'overview' : 'table'} />
+          </button>
         </div>
       </div>
-      {mode === 'chart' ? chart : table}
+      {isTable ? table : chart}
       <p className="muted note">{note}</p>
     </section>
   )

@@ -1,7 +1,7 @@
 // 存在專案 history 資料夾的 FinMind 歷史資料：一檔股票一個檔，由 scripts/save-history.ts 產生。
 // FinMind 的條款不允許對外散布，所以只在本機使用，不提交到 git，也不會進到公開版。
 // 為了縮小檔案，每筆資料用陣列存放。這裡定義欄位順序，並轉成程式使用的格式。
-import type { DividendRecord, SplitRecord } from './dividends.ts'
+import { toDividendKind, type DividendRecord, type SplitRecord } from './dividends.ts'
 import type { EpsRecord, MonthlyRevenue, Valuation } from './fundamentals.ts'
 import type { InstitutionalDay } from './institutional.ts'
 import type { PriceRecord } from './prices.ts'
@@ -130,7 +130,14 @@ export const savedInstitutional = ({ institutional }: HistoryFile): Institutiona
   }))
 
 export const savedDividends = ({ dividends = [] }: HistoryFile): DividendRecord[] =>
-  dividends.map(([date, kind, before, after, value]) => ({ date, kind, before, after, value }))
+  dividends.map(([date, kind, before, after, value]) => ({
+    date,
+    // 2026-12-25 下午以前存的檔案，直接存了來源的寫法
+    kind: toDividendKind(kind),
+    before,
+    after,
+    value,
+  }))
 
 export const savedReductions = ({ reductions = [] }: HistoryFile): SplitRecord[] =>
   reductions.map(([date, before, after]) => ({ date, before, after, isReduction: true }))

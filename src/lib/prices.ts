@@ -16,6 +16,8 @@ export interface DailyPrice {
   adjClose?: number
   /** 只還原分割的收盤價。台股才有，美股的收盤價來源已經調整過 */
   splitClose?: number
+  /** 興櫃期間，沒有開盤價。open 填入收盤價，只是為了畫圖，不能當成開盤價顯示 */
+  isEmerging?: boolean
 }
 
 /** 來源的一筆原始資料。沒有成交價的日子，開高低收都是 0。 */
@@ -55,6 +57,22 @@ export function toDailyPrices(records: PriceRecord[]): DailyPrice[] {
   return prices
 }
 
+/** 開盤價至少要有這麼多天落在高低價之外，才判斷是興櫃，避免一兩筆錯誤的資料影響整段歷史 */
+const EMERGING_DAYS = 5
+
+/**
+ * 找出台股上市櫃前的興櫃期間。
+ * 興櫃沒有開盤價，FinMind 填的是前一日均價，常常落在當天的高低價之外。最後一次出現這種情況之前都視為興櫃。
+ */
+export function markEmerging(prices: DailyPrice[]): DailyPrice[] {
+  const isOutside = ({ open, high, low }: DailyPrice) => open > high + 0.011 || open < low - 0.011
+  if (prices.filter(isOutside).length < EMERGING_DAYS) return prices
+  const last = prices.findLastIndex(isOutside)
+  return prices.map((price, index) =>
+    index <= last ? { ...price, open: price.close, isEmerging: true } : price,
+  )
+}
+
 export function changePercent({ close, change }: Pick<DailyPrice, 'close' | 'change'>) {
   if (change === null) return null
   const reference = close - change
@@ -77,10 +95,10 @@ export function performanceSince(prices: DailyPrice[], startDate: string): numbe
   return start && latest ? (latest.close / start.close - 1) * 100 : null
 }
 
-/** 改用還原價畫圖：開高低收乘上相同的比例。沒有還原資料的日子維持原價 */
+/** 改用還原價畫圖：開高低收乘上相同的比例。太早、沒有還原資料的日子不列出 */
 export const toAdjusted = (prices: DailyPrice[]): DailyPrice[] =>
-  prices.map((price) => {
-    if (!price.adjClose) return price
+  prices.flatMap((price) => {
+    if (!price.adjClose) return []
     const ratio = price.adjClose / price.close
     return {
       ...price,

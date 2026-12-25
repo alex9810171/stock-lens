@@ -4,8 +4,8 @@ import { ReportedError } from './dataStatus.ts'
 import { createCache } from './cache.ts'
 import { daysBefore, monthsBefore, todayInTaipei } from './dates.ts'
 import {
-  hasUnexplainedHalt,
   inferUsDividends,
+  unexplainedHalts,
   withAdjustedCloses,
   type DividendRecord,
   type SplitRecord,
@@ -47,7 +47,7 @@ import { loadUsModule } from './localOnly.ts'
 import type { MarginDay } from './margin.ts'
 import { loadMarketFile } from './marketFile.ts'
 import { isUsCode } from './markets.ts'
-import { toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
+import { markEmerging, toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
 import { IS_LOCAL, USES_FINMIND } from './source.ts'
 import { toFinancials, type FinancialQuarter } from './statements.ts'
 import {
@@ -189,7 +189,7 @@ export const loadPrices: Loader<DailyPrice> = async (...request) => {
   const [code, startDate] = request
   if (isUsCode(code)) return loadUsPrices(code, startDate)
   const loaded = await loadPriceRecords(...request)
-  return loaded && { ...loaded, rows: toDailyPrices(loaded.rows) }
+  return loaded && { ...loaded, rows: markEmerging(toDailyPrices(loaded.rows)) }
 }
 
 export const loadValuations = createLoader<Valuation>({
@@ -259,7 +259,9 @@ export const loadSplits: Loader<SplitRecord> = async (code, startDate) => {
     loadPrices(code, startDate, true),
     loadDividends(code, startDate, true),
   ])
-  if (!hasUnexplainedHalt(prices?.rows ?? [], dividends?.rows ?? [], splits)) return { rows: splits }
+  if (unexplainedHalts(prices?.rows ?? [], dividends?.rows ?? [], splits).length === 0) {
+    return { rows: splits }
+  }
   return { rows: [...splits, ...(await fetchReductions(code, startDate))] }
 }
 

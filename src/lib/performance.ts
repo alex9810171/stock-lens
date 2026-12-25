@@ -23,11 +23,13 @@ const MONTHS = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }
 export const periodStart = (latest: string, period: PeriodId) =>
   period === '1w' ? daysBefore(latest, 7) : monthsBefore(latest, MONTHS[period])
 
-/** 起點是當天或之前最近的收盤價。那時還沒上市的話是 null */
+/** 起點是當天或之前最近的收盤價。那時還沒上市，或是太早沒有還原資料時是 null */
 export function returnSince(prices: DailyPrice[], startDate: string, withDividends: boolean) {
   const start = prices.findLast(({ date }) => date <= startDate)
   const latest = prices.at(-1)
   if (!start || !latest) return null
+  // 起點沒有還原價時，不能和還原過的最新價相比
+  if (latest.adjClose !== undefined && start.adjClose === undefined) return null
   const valueOf = withDividends ? totalCloseOf : splitCloseOf
   return (valueOf(latest) / valueOf(start) - 1) * 100
 }

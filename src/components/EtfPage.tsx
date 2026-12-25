@@ -243,12 +243,13 @@ function CandleCharts({ series, start, withDividends }: ChartProps) {
         lines: AVERAGES.map(({ color }, index) => ({ color, values: charts[order]!.averages[index]! })),
         marks: withDividends
           ? item.dividends.flatMap(({ date, kind, value }) => {
-              const index = dates.indexOf(date)
+              // 除息日遇到休市時，標在下一個交易日
+              const index = date > start ? dates.findIndex((day) => day >= date) : -1
               return index < 0 ? [] : [{ index, text: `${kind} ${formatPrice(value)}` }]
             })
           : [],
       })),
-    [series, charts, dates, withDividends],
+    [series, charts, dates, start, withDividends],
   )
   const index = hovered !== null && hovered < dates.length ? hovered : null
 

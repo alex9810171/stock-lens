@@ -4,7 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { loadUsModule } from './localOnly.ts'
 import { isUsCode } from './markets.ts'
 import { IS_LOCAL } from './source.ts'
-import { loadStockList, unknownStock, type Stock } from './stocks.ts'
+import type { StockListFile } from './siteFiles.ts'
+import { toStocks, unknownStock, type Stock } from './stocks.ts'
 import { US_ETFS } from './usEtfs.ts'
 
 export interface Directory {
@@ -45,13 +46,22 @@ function update(changes: Partial<Directory>) {
   listeners.forEach((listener) => listener())
 }
 
+async function fetchTw() {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/stocks.json`)
+  if (!response.ok) throw new Error(`股票清單載入失敗（HTTP ${response.status}）`)
+  const file: StockListFile = await response.json()
+  update({ status: 'ready', date: file.date, tw: toStocks(file) })
+}
+
 let started = false
 function loadTw() {
   if (started) return
   started = true
-  loadStockList(AbortSignal.timeout(30_000))
-    .then(({ date, stocks }) => update({ status: 'ready', date, tw: stocks }))
-    .catch(() => update({ status: 'error' }))
+  fetchTw().catch(() => {
+    // 下次換頁時再試一次。這段期間仍然可以用代號查詢
+    started = false
+    update({ status: 'error' })
+  })
 }
 
 /** 載入全部美股的名稱。同一次瀏覽只查詢一次，失敗時下次用到再試 */

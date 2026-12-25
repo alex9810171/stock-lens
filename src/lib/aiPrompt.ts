@@ -174,7 +174,7 @@ ${table(
   ['日期', '開盤', '最高', '最低', '收盤', '漲跌幅', '成交量'],
   recent.map((price) => [
     price.date,
-    formatPrice(price.open),
+    price.isEmerging ? '—' : formatPrice(price.open),
     formatPrice(price.high),
     formatPrice(price.low),
     formatPrice(price.close),

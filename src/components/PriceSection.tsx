@@ -184,6 +184,9 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
   const rangeStart = monthsBefore(latest.date, months)
   const firstVisible = Math.max(0, bars.findIndex((bar) => bar.date >= rangeStart))
   const barName = BAR_NAMES[barSize]
+  // 興櫃期間沒有開盤價
+  const listedOn = prices.find((price) => !price.isEmerging)?.date ?? ''
+  const isEmerging = (date: string) => date < listedOn
   const paid = dividends.filter(({ date }) => date >= shown.from && date <= shown.date)
 
   return (
@@ -222,7 +225,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
           <Readout
             items={[
               { value: shown.date },
-              { label: '開', value: formatPrice(shown.open) },
+              { label: '開', value: isEmerging(shown.date) ? '—' : formatPrice(shown.open) },
               { label: '高', value: formatPrice(shown.high) },
               { label: '低', value: formatPrice(shown.low) },
               { label: '收', value: formatPrice(shown.close) },
@@ -273,7 +276,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
               key: price.date,
               cells: [
                 price.date,
-                formatPrice(price.open),
+                price.isEmerging ? '—' : formatPrice(price.open),
                 formatPrice(price.high),
                 formatPrice(price.low),
                 formatPrice(price.close),
@@ -287,7 +290,9 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
       }
       note={
         <>
-          {noteOf(stock, useAdjusted)}
+          {noteOf(stock, useAdjusted ? prices[0]!.date : null)}
+          {bars[firstVisible]!.from < listedOn &&
+            `${listedOn} 以前是興櫃，沒有開盤價，K 線只畫出高低價和收盤價。`}
           {options.dividends && describeDividends(dividends, rangeStart, latest.date, unit, stock)}
         </>
       }
@@ -295,9 +300,12 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
   )
 }
 
-function noteOf({ market }: Stock, adjusted: boolean): string {
+/** adjustedFrom 是還原價的第一天，顯示原價時是 null */
+function noteOf({ market }: Stock, adjustedFrom: string | null): string {
   const candle = '空心是收漲，實心是收跌（與開盤相比）。'
-  if (adjusted) return `${candle}目前是還原價，已把過去的配息和分割算進去，和當時的成交價不同。`
+  if (adjustedFrom) {
+    return `${candle}目前是還原價，已把過去的配息和分割算進去，和當時的成交價不同。紀錄從 ${adjustedFrom} 起才完整，更早的不列出。`
+  }
   return market === 'us'
     ? `${candle}日期是美東時間。股價已依分割調整，配息沒有還原。`
     : `${candle}股價未還原，除權息或分割時會跳空。`

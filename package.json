@@ -16,7 +16,8 @@
     "update-data": "node scripts/update-data.ts",
     "build-data": "node scripts/build-stock-files.ts",
     "sync-data": "node scripts/sync-data.ts",
-    "save-history": "node scripts/save-history.ts"
+    "save-history": "node scripts/save-history.ts",
+    "audit": "node scripts/audit-data.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inferUsDividends, withAdjustedCloses } from '../src/lib/dividends.ts'
+import {
+  adjustedSince,
+  inferUsDividends,
+  unexplainedHalts,
+  withAdjustedCloses,
+} from '../src/lib/dividends.ts'
 import { maxDrawdown, returnSince, trailingYield } from '../src/lib/performance.ts'
 import { toAdjusted } from '../src/lib/prices.ts'
 
@@ -47,8 +52,41 @@ test('畫還原價時，開高低收使用相同的比例', () => {
   const [first] = toAdjusted(withAdjustedCloses(prices, dividends, splits))
   near(first.close, 23.75)
   near(first.high, 101 * 0.2375)
-  // 沒有還原資料時維持原價
-  assert.equal(toAdjusted([price('2026-01-02', 100)])[0].high, 101)
+  // 沒有還原資料的日子不列出，不能和還原價畫在同一張圖
+  assert.deepEqual(toAdjusted([price('2026-01-02', 100)]), [])
+})
+
+test('除權息紀錄開始之前，以及查不到紀錄的減資之前，不提供還原價', () => {
+  const halted = [
+    price('2002-07-01', 60),
+    price('2007-09-19', 19.2),
+    // 減資後恢復交易，來源沒有參考價
+    price('2007-10-09', 23.45, { change: null }),
+    price('2007-10-11', 23),
+    // 冷門股幾天沒有成交，不是減資
+    price('2007-10-25', 23.2, { change: null }),
+  ]
+  assert.deepEqual(unexplainedHalts(halted, [], []), ['2007-10-09'])
+  const adjusted = withAdjustedCloses(halted, [], [])
+  assert.deepEqual(adjusted.map((row) => row.adjClose), [undefined, undefined, 23.45, 23, 23.2])
+  // 起點沒有還原價時不計算報酬
+  assert.equal(returnSince(adjusted, '2007-09-20', true), null)
+  assert.equal(returnSince(adjusted, '2007-09-20', false), null)
+
+  // 2008 年以前上櫃的除權息沒有紀錄，由股價的跡象判斷。除息日遇到颱風休市時算在下一個交易日
+  const missed = [price('2008-07-25', 100), price('2008-07-29', 90, { change: null, adjusted: true })]
+  assert.equal(adjustedSince(missed, [], []), '2008-07-29')
+  const typhoon = [{ date: '2008-07-28', kind: '息', before: 100, after: 91, value: 9 }]
+  assert.equal(adjustedSince(missed, typhoon, []), '2003-05-01')
+  // 轉上市的第一天也沒有參考價，但不是漏掉紀錄
+  const listed = [price('2024-01-24', 100), price('2024-01-25', 90, { change: null, adjusted: true })]
+  assert.equal(adjustedSince(listed, [], []), '2003-05-01')
+
+  const reduction = [{ date: '2007-10-09', before: 19.2, after: 24.35, isReduction: true }]
+  assert.deepEqual(unexplainedHalts(halted, [], reduction), [])
+  const complete = withAdjustedCloses(halted, [], reduction)
+  assert.equal(complete[0].adjClose, undefined)
+  near(complete[1].adjClose, 24.35)
 })
 
 test('最大回落用還原分割後的股價，不會把分割當成大跌', () => {

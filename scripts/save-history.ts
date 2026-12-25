@@ -19,7 +19,7 @@ import {
   fetchValuations,
   type RequestRows,
 } from '../src/lib/finmind.ts'
-import { hasUnexplainedHalt, type DividendRecord } from '../src/lib/dividends.ts'
+import { unexplainedHalts, type DividendRecord } from '../src/lib/dividends.ts'
 import {
   savedDividends,
   savedPrices,
@@ -126,7 +126,7 @@ async function findReductions(
   request: RequestRows,
 ) {
   const splits = await fetchSplits(code, request)
-  return hasUnexplainedHalt(toDailyPrices(prices), dividends, splits)
+  return unexplainedHalts(toDailyPrices(prices), dividends, splits).length > 0
     ? fetchReductions(code, START, request)
     : []
 }

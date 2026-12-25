@@ -31,35 +31,73 @@ export interface SplitRecord {
   isReduction?: boolean
 }
 
-/** 減資和分割會停止交易一段時間。連假最長也是這個天數左右，但連假後有參考價，不會誤判 */
+/** 減資和分割會停止交易一段時間 */
 const HALT_DAYS = 6
+/** 停止交易前後的收盤價差距超過這個比例，才可能是減資。冷門股只是幾天沒有成交，差距很小 */
+const HALT_CHANGE = 0.07
+
+/** 前一個交易日之後到這一天，有沒有任何紀錄。除息日遇到颱風休市時，會算在下一個交易日 */
+const isExplained = (events: { date: string }[], previous: string, date: string) =>
+  events.some((event) => event.date > previous && event.date <= date)
 
 /**
- * 股價有沒有無法解釋的跳動：停止交易一段時間後恢復，沒有參考價，也沒有除權息或分割紀錄。
- * 這通常是減資，要另外查詢參考價才能計算還原價。
+ * 無法解釋的停牌跳動：停止交易一段時間後恢復，股價差很多，卻沒有參考價，也沒有除權息或分割紀錄。
+ * 這通常是減資。回傳恢復交易的日期，由舊到新。
  */
-export function hasUnexplainedHalt(
+export function unexplainedHalts(
   prices: DailyPrice[],
   dividends: DividendRecord[],
   splits: SplitRecord[],
-): boolean {
-  const known = new Set([...dividends, ...splits].map(({ date }) => date))
-  return prices.some(({ date, change }, index) => {
+): string[] {
+  const events = [...dividends, ...splits]
+  return prices.flatMap(({ date, change, close }, index) => {
     const previous = prices[index - 1]
-    return (
+    const isHalt =
       previous !== undefined &&
       change === null &&
-      !known.has(date) &&
-      previous.date <= daysBefore(date, HALT_DAYS)
-    )
+      previous.date <= daysBefore(date, HALT_DAYS) &&
+      Math.abs(close / previous.close - 1) > HALT_CHANGE &&
+      !isExplained(events, previous.date, date)
+    return isHalt ? [date] : []
   })
 }
+
+/** 來源的除權息紀錄從這一天開始，更早的還原價會漏掉除權息 */
+const RECORDS_START = '2003-05-01'
+/** 上櫃的紀錄比較晚開始。有些上市股票當時還在上櫃，所以要由股價判斷有沒有漏掉 */
+const OTC_RECORDS_START = '2008-09-01'
 
 const isValid = ({ before, after }: { before: number; after: number }) => before > 0 && after > 0
 
 /**
+ * 從哪一天起的還原價是完整的：除權息紀錄開始之後，而且之後沒有查不到紀錄的減資。
+ */
+export function adjustedSince(
+  prices: DailyPrice[],
+  dividends: DividendRecord[],
+  splits: SplitRecord[],
+): string {
+  const events = [...dividends, ...splits]
+  // 股價有除權息的跡象（沒有參考價，收盤價又不連續），卻沒有紀錄。
+  // 之後的年份也有這種日子，但那是興櫃或上櫃轉上市的第一天，不是漏掉紀錄
+  const missed = prices.findLast(({ date, change, adjusted }, index) => {
+    const previous = prices[index - 1]
+    return (
+      date < OTC_RECORDS_START &&
+      adjusted &&
+      change === null &&
+      previous !== undefined &&
+      !isExplained(events, previous.date, date)
+    )
+  })
+  const halt = unexplainedHalts(prices, dividends, splits).at(-1)
+  return [RECORDS_START, missed?.date ?? '', halt ?? ''].sort().at(-1)!
+}
+
+/**
  * 計算台股的還原價。假設在除權息日用參考價買回同一檔，不扣稅費，和美股還原價的算法相同。
  * splitClose 只還原分割，用來計算股價漲跌；adjClose 另外還原股利，用來計算含息報酬。
+ * 紀錄不完整的早期股價不附上這兩個欄位。
  */
 export function withAdjustedCloses(
   prices: DailyPrice[],
@@ -71,6 +109,7 @@ export function withAdjustedCloses(
     ...splits.filter(isValid).map((row) => ({ ...row, isSplit: true })),
   ].sort((a, b) => (a.date < b.date ? 1 : -1))
 
+  const since = adjustedSince(prices, dividends, splits)
   let splitFactor = 1
   let factor = 1
   let next = 0
@@ -78,6 +117,7 @@ export function withAdjustedCloses(
   return prices
     .toReversed()
     .map((price) => {
+      if (price.date < since) return price
       while (next < events.length && events[next]!.date > price.date) {
         const { before, after, isSplit } = events[next]!
         factor *= after / before

@@ -11,12 +11,6 @@ export interface Stock {
   industry?: string
 }
 
-export interface StockList {
-  /** 台股清單的日期 */
-  date: string
-  stocks: Stock[]
-}
-
 export const toStocks = (file: StockListFile): Stock[] =>
   (['twse', 'tpex'] as const).flatMap((market) =>
     file[market].map(([code, name, industry]): Stock => {
@@ -30,13 +24,6 @@ export const toStocks = (file: StockListFile): Stock[] =>
       }
     }),
   )
-
-export async function loadStockList(signal: AbortSignal): Promise<StockList> {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/stocks.json`, { signal })
-  if (!response.ok) throw new Error(`股票清單載入失敗（HTTP ${response.status}）`)
-  const file: StockListFile = await response.json()
-  return { date: file.date, stocks: toStocks(file) }
-}
 
 /** 清單裡沒有這一檔時（例如剛上市），仍然可以用代號查詢 */
 export const unknownStock = (code: string): Stock => ({

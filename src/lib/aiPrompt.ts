@@ -1,13 +1,16 @@
 import { monthsBefore, periodLabel } from './dates.ts'
+import { dividendsBetween, type DividendRecord } from './dividends.ts'
 import {
   formatChange,
   formatGrowth,
-  formatLots,
+  formatAmount,
   formatMoney,
   formatNetLots,
   formatPercent,
   formatPrice,
   formatQuarter,
+  formatSignedAmount,
+  formatVolume,
 } from './format.ts'
 import {
   summarize,
@@ -18,6 +21,11 @@ import {
   type Valuation,
 } from './fundamentals.ts'
 import { INVESTORS, netSince, recentPeriods, type InstitutionalDay } from './institutional.ts'
+import { shortRatio, type MarginDay } from './margin.ts'
+import { isUsCode, lotSizeOf, unitOf } from './markets.ts'
+import { dividendGain, type EtfRow } from './etf.ts'
+import { trailingYield, type PeriodId } from './performance.ts'
+import type { Holding, Totals } from './portfolio.ts'
 import {
   adjustmentDates,
   changePercent,
@@ -27,16 +35,19 @@ import {
   type DailyPrice,
 } from './prices.ts'
 import { EPS_METHOD, SOURCE_NAME } from './source.ts'
+import type { FinancialQuarter } from './statements.ts'
 import type { Stock } from './stocks.ts'
 
-/** null 代表載入失敗，空陣列代表這檔股票沒有這項資料 */
+/** null 代表載入失敗，空陣列代表這檔股票沒有這項資料，undefined 代表不附上這一項 */
 export interface PromptData {
   prices: DailyPrice[] | null
-  valuations: Valuation[] | null
-  revenue: MonthlyRevenue[] | null
-  eps: QuarterlyEps[] | null
-  /** 公開的網站沒有這一項，這時是 undefined */
+  valuations?: Valuation[] | null
+  revenue?: MonthlyRevenue[] | null
+  eps?: QuarterlyEps[] | null
   institutional?: InstitutionalDay[] | null
+  dividends?: DividendRecord[] | null
+  margin?: MarginDay[] | null
+  financials?: FinancialQuarter[] | null
 }
 
 /** 各項資料的名稱，也用在提示缺少哪一項 */
@@ -46,6 +57,9 @@ export const DATA_NAMES: Record<keyof PromptData, string> = {
   revenue: '月營收',
   eps: 'EPS',
   institutional: '三大法人買賣超',
+  dividends: '除權息',
+  margin: '融資融券',
+  financials: '財報',
 }
 
 const PRICE_DAYS = 20
@@ -53,47 +67,60 @@ const REVENUE_MONTHS = 12
 const EPS_QUARTERS = 8
 const INSTITUTIONAL_DAYS = 10
 
-const titleOf = ({ name, code }: Stock) => `${name}（${code}）`
+type Named = Pick<Stock, 'code' | 'name'>
+const titleOf = ({ name, code }: Named) => `${name}（${code}）`
+const marketOf = ({ code }: Named) => (isUsCode(code) ? '美股' : '台股')
 
-/** 在同一個 AI 對話裡追問，不重複附上數據 */
-export const buildFollowUp = (stock: Stock, question: string) =>
-  `關於台股「${titleOf(stock)}」，請根據前面提供的數據回答：
+/** 每一種提示都相同的要求 */
+const RULES = `要求：
+- 只根據下面的數據說明，不要補充或推測沒有提供的數字。標示缺少的資料，請直接說明資料不足。
+- 漲跌幅、年增率、均線和合計都已經算好，請直接引用，不要重新計算。
+- 不要提供買賣建議、目標價或股價預測。
+- 結尾註明各項資料的日期，並寫明「內容不構成投資建議」。`
+
+/** 畫面上用的是排版用的減號「−」，換成一般的負號，貼到其他工具比較不會誤判 */
+const finish = (parts: string[]) => `${parts.join('\n\n').replaceAll('−', '-')}\n`
+
+const followUp = (subject: string, question: string) =>
+  `關於${subject}，請根據前面提供的數據回答：
 
 ${question}
 
 不要補充或推測沒有提供的數字，也不要提供買賣建議。
 `
 
+/** 在同一個 AI 對話裡追問，不重複附上數據 */
+export const buildFollowUp = (stock: Named, question: string) =>
+  followUp(`${marketOf(stock)}「${titleOf(stock)}」`, question)
+
 /** 把問題和數據整理成可以直接貼給 AI 的文字。數字都先算好，AI 只需要說明。 */
 export function buildPrompt(
-  stock: Stock,
+  stock: Named,
   data: PromptData,
   today: string,
   question: string,
 ): string {
-  const text = [
-    `請根據下面的數據，用繁體中文回答關於台股「${titleOf(stock)}」的問題。
+  const isUs = isUsCode(stock.code)
+  const optional = <T>(title: string, rows: T[] | null | undefined, describe: (rows: T[]) => string) =>
+    rows === undefined ? [] : [section(title, rows, describe)]
+  return finish([
+    `請根據下面的數據，用繁體中文回答關於${marketOf(stock)}「${titleOf(stock)}」的問題。
 
 問題：${question}
 
-要求：
-- 只根據下面的數據說明，不要補充或推測沒有提供的數字。標示缺少的資料，請直接說明資料不足。
-- 漲跌幅、年增率、均線和合計都已經算好，請直接引用，不要重新計算。
-- 不要提供買賣建議、目標價或股價預測。
-- 結尾註明各項資料的日期，並寫明「內容不構成投資建議」。
+${RULES}
 
 數據整理日期：${today}
-資料來源：${SOURCE_NAME}，以臺灣證券交易所公告為準`,
-    section('股價', data.prices, pricePart),
-    section('本益比', data.valuations, valuationPart),
-    section('月營收', data.revenue, revenuePart),
-    section('EPS（每股盈餘）', data.eps, epsPart),
-    ...(data.institutional === undefined
-      ? []
-      : [section('三大法人買賣超', data.institutional, (days) => institutionalPart(days, today))]),
-  ].join('\n\n')
-  // 畫面上用的是排版用的減號「−」，換成一般的負號，貼到其他工具比較不會誤判
-  return `${text.replaceAll('−', '-')}\n`
+資料來源：${isUs ? 'FinMind' : `${SOURCE_NAME}，以臺灣證券交易所和證券櫃檯買賣中心公告為準`}`,
+    section('股價', data.prices, (prices) => pricePart(prices, stock)),
+    ...optional('本益比', data.valuations, valuationPart),
+    ...optional('月營收', data.revenue, revenuePart),
+    ...optional('EPS（每股盈餘）', data.eps, epsPart),
+    ...optional('財報', data.financials, financialPart),
+    ...optional('三大法人買賣超', data.institutional, (days) => institutionalPart(days, today)),
+    ...optional('融資融券', data.margin, marginPart),
+    ...optional('除權息', data.dividends, (rows) => dividendPart(rows, data.prices ?? [], stock)),
+  ])
 }
 
 function section<T>(title: string, rows: T[] | null, describe: (rows: T[]) => string): string {
@@ -105,13 +132,16 @@ function section<T>(title: string, rows: T[] | null, describe: (rows: T[]) => st
 const table = (headings: string[], rows: string[][]) =>
   [headings, headings.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n')
 
-function pricePart(prices: DailyPrice[]): string {
+function pricePart(prices: DailyPrice[], { code }: Named): string {
+  const isUs = isUsCode(code)
+  const unit = unitOf(code)
+  const formatLots = (shares: number) => formatVolume(shares, lotSizeOf(code))
   const latest = prices.at(-1)!
   const closes = prices.map((price) => price.close)
   const averages = [5, 20, 60].map((period) => {
     const value = movingAverage(closes, period).at(-1) ?? null
     const gap = value === null ? null : (latest.close / value - 1) * 100
-    return `- ${period} 日均線：${formatPrice(value)} 元，收盤價與均線相差 ${formatGrowth(gap)}`
+    return `- ${period} 日均線：${formatPrice(value)} ${unit}，收盤價與均線相差 ${formatGrowth(gap)}`
   })
   const performance = [1, 3, 6, 12].map((months) => {
     const growth = performanceSince(prices, monthsBefore(latest.date, months))
@@ -125,14 +155,14 @@ function pricePart(prices: DailyPrice[]): string {
   const recent = prices.slice(-PRICE_DAYS)
   const averageVolume = recent.reduce((sum, price) => sum + price.volume, 0) / recent.length
 
-  return `資料日期：${latest.date}。單位為元，股價未還原除權息。
+  return `資料日期：${latest.date}${isUs ? '（美東時間）' : ''}。單位為${unit}，${isUs ? '股價已依股票分割調整，沒有還原配息' : '股價未還原除權息'}。
 
-- 收盤價：${formatPrice(latest.close)} 元，${formatChange(latest.change, changePercent(latest))}
+- 收盤價：${formatPrice(latest.close)} ${unit}，${formatChange(latest.change, changePercent(latest))}
 ${averages.join('\n')}
 - 漲跌幅：${performance.join('、')}
-- ${year}最高 ${formatPrice(highest.high)} 元（${highest.date}），最低 ${formatPrice(lowest.low)} 元（${lowest.date}）
+- ${year}最高 ${formatPrice(highest.high)} ${unit}（${highest.date}），最低 ${formatPrice(lowest.low)} ${unit}（${lowest.date}）
 - 成交量：${formatLots(latest.volume)}，最近 ${recent.length} 個交易日平均 ${formatLots(averageVolume)}
-- ${year}除權息或調整參考價的日期：${adjustments.join('、') || '無'}${
+${isUs ? '' : `- ${year}除權息或調整參考價的日期：${adjustments.join('、') || '無'}`}${
     adjustments.length > 0
       ? '。跨越這些日期的漲跌幅、均線和高低點，都包含股價調整的影響，不完全是市場漲跌'
       : ''
@@ -229,4 +259,184 @@ ${table(
   ['日期', ...headings],
   recent.map((day) => [day.date, ...INVESTORS.map(({ key }) => formatNetLots(day[key]))]),
 )}`
+}
+
+const MARGIN_DAYS = 10
+const DIVIDEND_ROWS = 12
+
+function marginPart(days: MarginDay[]): string {
+  const recent = days.slice(-MARGIN_DAYS)
+  const [first, latest] = [days[0]!, days.at(-1)!]
+  const ratio = shortRatio(latest)
+  return `最新資料：${latest.date}。單位為張。
+
+- 融資餘額：${formatAmount(latest.margin)} 張，從 ${first.date} 起增減 ${formatSignedAmount(latest.margin - first.margin)} 張
+- 融券餘額：${formatAmount(latest.short)} 張，從 ${first.date} 起增減 ${formatSignedAmount(latest.short - first.short)} 張
+- 券資比：${ratio === null ? '沒有融資餘額，無法計算' : formatPercent(ratio)}
+
+最近 ${recent.length} 個交易日：
+
+${table(
+  ['日期', '融資餘額', '融資增減', '融券餘額', '融券增減'],
+  recent.map((day) => [
+    day.date,
+    formatAmount(day.margin),
+    formatSignedAmount(day.marginChange),
+    formatAmount(day.short),
+    formatSignedAmount(day.shortChange),
+  ]),
+)}`
+}
+
+function financialPart(rows: FinancialQuarter[]): string {
+  const quarters = rows.slice(-EPS_QUARTERS)
+  const money = (value: number | null) => (value === null ? '—' : formatMoney(value))
+  const ratio = (value: number | null) => (value === null ? '—' : formatPercent(value))
+  return `最新季度：${formatQuarter(quarters.at(-1)!.date)}。金額為新台幣單季數字，第四季由全年推算。ROE 是近四季歸屬母公司淨利除以平均權益。寫「—」代表沒有揭露或無法計算，例如金融業沒有毛利。
+
+${table(
+  ['季度', '營業收入', '毛利率', '營益率', '淨利率', '母公司淨利', 'ROE', '負債比率'],
+  quarters.map((row) => [
+    formatQuarter(row.date),
+    money(row.revenue),
+    ratio(row.grossMargin),
+    ratio(row.operatingMargin),
+    ratio(row.netMargin),
+    money(row.parentIncome ?? row.netIncome),
+    ratio(row.roe),
+    ratio(row.debtRatio),
+  ]),
+)}`
+}
+
+function dividendPart(rows: DividendRecord[], prices: DailyPrice[], { code }: Named): string {
+  const unit = unitOf(code)
+  const latest = prices.at(-1)
+  const current = trailingYield(prices, rows)
+  const recent = latest ? dividendsBetween(rows, monthsBefore(latest.date, 12), latest.date) : []
+  return `單位為${unit}。${
+    isUsCode(code) ? '日期和金額由還原價推算，是近似值。' : '除權和「權息」的金額包含配股換算的價值。'
+  }
+
+- 近 1 年除權息 ${recent.length} 次，現金股利換算殖利率 ${current === null ? '—' : formatPercent(current)}
+
+${table(
+  ['除權息日', '種類', '每股金額', '占前一天收盤價'],
+  rows
+    .slice(-DIVIDEND_ROWS)
+    .map((row) => [row.date, `除${row.kind}`, formatPrice(row.value), formatPercent((row.value / row.before) * 100)]),
+)}`
+}
+
+/** ETF 比較頁的數據 */
+export interface EtfPromptData {
+  /** 正在比較的幾檔排在前面 */
+  rows: EtfRow[]
+  selected: string[]
+  period: { id: PeriodId; label: string }
+  date: string
+}
+
+export const buildEtfFollowUp = (question: string) => followUp('前面列出的 ETF', question)
+
+export function buildEtfPrompt(
+  { rows, selected, period, date }: EtfPromptData,
+  today: string,
+  question: string,
+): string {
+  const chosen = rows.filter(({ code }) => selected.includes(code))
+  const others = rows.filter(({ code }) => !selected.includes(code))
+  const toCells = (row: EtfRow) => {
+    const gain = dividendGain(row, period.id)
+    return [
+      `${row.name}（${row.code}）`,
+      formatGrowth(row.price[period.id]),
+      formatGrowth(row.total[period.id]),
+      gain === null ? '—' : formatPrice(Math.max(gain, 0)),
+      formatGrowth(row.total['1m']),
+      formatGrowth(row.total['1y']),
+      row.dividendYield === null ? '—' : formatPercent(row.dividendYield),
+      `${formatGrowth(row.drawdown)}${row.isYoung ? '（上市不到 1 年）' : ''}`,
+    ]
+  }
+  const headings = [
+    'ETF',
+    `近 ${period.label}股價漲跌`,
+    `近 ${period.label}含息報酬`,
+    '配息貢獻（百分點）',
+    '近 1 個月含息',
+    '近 1 年含息',
+    '殖利率',
+    '近 1 年最大回落',
+  ]
+  return finish([
+    `請根據下面的數據，用繁體中文回答關於這些 ETF 的問題。
+
+問題：${question}
+
+${RULES}
+
+數據整理日期：${today}，股價到 ${date}
+資料來源：FinMind。報酬以各自的幣別計算，沒有換算匯率。含息報酬假設在除息日用配息買回同一檔，不扣稅費。`,
+    `## 正在比較的 ETF\n\n${table(headings, chosen.map(toCells))}`,
+    ...(others.length > 0
+      ? [`## 其他 ETF，供對照\n\n${table(headings, others.map(toCells))}`]
+      : []),
+  ])
+}
+
+/** 投資組合的數據。只包含總計和目前持股，不包含每一筆交易 */
+export interface PortfolioPromptData {
+  name: string
+  date: string
+  rate?: number
+  total: Totals
+  holdings: Holding[]
+  nameOf: (code: string) => string
+}
+
+export const buildPortfolioFollowUp = (question: string) => followUp('前面列出的投資組合', question)
+
+export function buildPortfolioPrompt(
+  { name, date, rate, total, holdings, nameOf }: PortfolioPromptData,
+  today: string,
+  question: string,
+): string {
+  const growth = (part: number, whole: number) => formatGrowth(whole > 0 ? (part / whole) * 100 : null)
+  return finish([
+    `請根據下面的數據，用繁體中文回答關於投資組合「${name}」的問題。
+
+問題：${question}
+
+${RULES}
+- 不要建議加碼、減碼或調整比例，只說明目前的狀況。
+
+數據整理日期：${today}，股價到 ${date}
+股價來源：FinMind、臺灣證券交易所和證券櫃檯買賣中心。交易由使用者自己記錄。${
+      rate === undefined ? '' : `1 美元 = ${formatPrice(rate)} 新台幣。`
+    }`,
+    `## 總計（新台幣）
+
+- 市值：${formatAmount(total.value)}
+- 投入成本：${formatAmount(total.cost)}
+- 未實現損益：${formatSignedAmount(total.unrealized)}（${growth(total.unrealized, total.cost)}）
+- 已實現損益：${formatSignedAmount(total.realized)}
+- 已領股利：${formatAmount(total.dividends)}
+- 年化報酬率（XIRR，包含股利和已實現損益）：${formatGrowth(total.xirr)}
+- 損益中因匯率變動產生的部分：${formatSignedAmount(total.fx)}`,
+    `## 目前持股
+
+${table(
+  ['持股', '占比', '市值（台幣）', '未實現損益（台幣）', '報酬率', '其中匯率影響（台幣）', '已領股利（台幣）'],
+  holdings.map((item) => [
+    `${nameOf(item.code)}（${item.code}）`,
+    formatPercent(total.value > 0 ? (item.valueTwd / total.value) * 100 : 0),
+    formatAmount(item.valueTwd),
+    formatSignedAmount(item.unrealizedTwd),
+    growth(item.unrealizedTwd, item.costTwd),
+    formatSignedAmount(item.unrealizedFx),
+    formatAmount(item.dividendsTwd),
+  ]),
+)}`,
+  ])
 }

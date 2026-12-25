@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { etfTopic } from '../lib/aiTopics.ts'
 import { AVERAGES, SLOT_COLORS } from '../lib/colors.ts'
 import type { Directory } from '../lib/directory.ts'
 import {
@@ -28,6 +29,7 @@ import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { ETF_MONTHS, useEtfList } from '../lib/useEtfList.ts'
 import { useSeries } from '../lib/useSeries.ts'
+import { Assistant } from './Assistant.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
@@ -47,7 +49,13 @@ const KINDS = [
 /** 選中的一檔，slot 決定顏色 */
 type Selected = EtfSeries & { slot: number }
 
-export function EtfPage({ directory }: { directory: Directory }) {
+interface PageProps {
+  directory: Directory
+  asking: boolean
+  onCloseAssistant: () => void
+}
+
+export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
   const { slots, kind, period } = useStore(etfOptions)
   const { dividends: withDividends } = useStore(settings)
   const list = useEtfList(directory, slots)
@@ -76,79 +84,92 @@ export function EtfPage({ directory }: { directory: Directory }) {
   const rows = useMemo(() => all.flatMap((series) => summarizeEtf(series) ?? []), [all])
   const { label: periodLabel, months } = ETF_PERIODS.find(({ id }) => id === period)!
   const start = startOf(selected, months)
+  const topic = useMemo(
+    () =>
+      etfTopic({
+        rows,
+        selected: selected.map(({ code }) => code),
+        period: { id: period, label: periodLabel },
+        date: startOf(all, 0),
+      }),
+    [rows, selected, period, periodLabel, all],
+  )
 
   return (
-    <main className="stage">
-      <div className="quote">
-        <h1>ETF 近期表現</h1>
-        <div className="actions">
-          <ChoiceButtons
-            label="圖表種類"
-            options={KINDS}
-            value={kind}
-            onChange={(value) => updateEtf({ kind: value })}
-          />
-        </div>
-      </div>
-      <div className="view">
-        <div className="window">
-          <div className="window-head">
+    <>
+      <main className="stage">
+        <div className="quote">
+          <h1>ETF 近期表現</h1>
+          <div className="actions">
             <ChoiceButtons
-              label="期間"
-              options={ETF_PERIODS.map(({ id, label }) => ({ value: id, label }))}
-              value={period}
-              onChange={(value) => updateEtf({ period: value })}
+              label="圖表種類"
+              options={KINDS}
+              value={kind}
+              onChange={(value) => updateEtf({ kind: value })}
             />
-            <div className="tools">
-              <span className="muted">
-                {kind === 'candles'
-                  ? withDividends && '虛線是除息日'
-                  : withDividends
-                    ? '實線是股價，虛線是含配息'
-                    : '只看股價漲跌'}
-              </span>
-              <ToggleButton
-                pressed={withDividends}
-                onChange={(value) => updateSettings({ dividends: value })}
-              >
-                顯示配息
-              </ToggleButton>
-            </div>
           </div>
-          {selected.length === 0 ? (
-            <p className="message">
-              {loading || list.length === 0
-                ? '正在載入 ETF 的股價…'
-                : slots.some((code) => code !== null)
-                  ? '選中的 ETF 還沒有完整的股價和除權息紀錄，請稍後再試。'
-                  : '請在左側勾選要比較的 ETF。'}
-            </p>
-          ) : kind === 'compare' ? (
-            <CompareChart series={selected} start={start} withDividends={withDividends} />
-          ) : (
-            <CandleCharts series={selected} start={start} withDividends={withDividends} />
-          )}
-          <Notes rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
-          <EtfTable rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
-          {errors.size + incomplete > 0 && !loading && (
-            <p className="notice" role="status">
-              {errors.size + incomplete} 檔的股價或除權息紀錄沒有載入，表格沒有列出。
-              {[...errors.values()][0]}
-              <button type="button" onClick={retry}>
-                重新載入
-              </button>
-            </p>
-          )}
-          <p className="muted note">
-            {withDividends
-              ? '報酬含配息，假設在除息日用配息買回同一檔，不扣稅費。配息貢獻是含息報酬減去股價漲跌，單位是百分點。'
-              : '報酬只看股價。'}
-            報酬以各自的幣別計算，沒有換算匯率。最大回落是近 1 年股價從高點跌到低點的幅度，有
-            * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 只列出已經存檔歷史資料的。過去表現不代表未來。
-          </p>
         </div>
-      </div>
-    </main>
+        <div className="view">
+          <div className="window">
+            <div className="window-head">
+              <ChoiceButtons
+                label="期間"
+                options={ETF_PERIODS.map(({ id, label }) => ({ value: id, label }))}
+                value={period}
+                onChange={(value) => updateEtf({ period: value })}
+              />
+              <div className="tools">
+                <span className="muted">
+                  {kind === 'candles'
+                    ? withDividends && '虛線是除息日'
+                    : withDividends
+                      ? '實線是股價，虛線是含配息'
+                      : '只看股價漲跌'}
+                </span>
+                <ToggleButton
+                  pressed={withDividends}
+                  onChange={(value) => updateSettings({ dividends: value })}
+                >
+                  顯示配息
+                </ToggleButton>
+              </div>
+            </div>
+            {selected.length === 0 ? (
+              <p className="message">
+                {loading || list.length === 0
+                  ? '正在載入 ETF 的股價…'
+                  : slots.some((code) => code !== null)
+                    ? '選中的 ETF 還沒有完整的股價和除權息紀錄，請稍後再試。'
+                    : '請在左側勾選要比較的 ETF。'}
+              </p>
+            ) : kind === 'compare' ? (
+              <CompareChart series={selected} start={start} withDividends={withDividends} />
+            ) : (
+              <CandleCharts series={selected} start={start} withDividends={withDividends} />
+            )}
+            <Notes rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
+            <EtfTable rows={rows} period={period} label={periodLabel} withDividends={withDividends} />
+            {errors.size + incomplete > 0 && !loading && (
+              <p className="notice" role="status">
+                {errors.size + incomplete} 檔的股價或除權息紀錄沒有載入，表格沒有列出。
+                {[...errors.values()][0]}
+                <button type="button" onClick={retry}>
+                  重新載入
+                </button>
+              </p>
+            )}
+            <p className="muted note">
+              {withDividends
+                ? '報酬含配息，假設在除息日用配息買回同一檔，不扣稅費。配息貢獻是含息報酬減去股價漲跌，單位是百分點。'
+                : '報酬只看股價。'}
+              報酬以各自的幣別計算，沒有換算匯率。最大回落是近 1 年股價從高點跌到低點的幅度，有
+              * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 只列出已經存檔歷史資料的。過去表現不代表未來。
+            </p>
+          </div>
+        </div>
+      </main>
+      {asking && <Assistant topic={topic} open onClose={onCloseAssistant} />}
+    </>
   )
 }
 

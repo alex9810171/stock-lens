@@ -417,6 +417,22 @@ select {
   grid-template: 'side stage assistant' minmax(0, 1fr) / 256px minmax(0, 1fr) 312px;
 }
 
+.skip {
+  position: fixed;
+  z-index: 50;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+main:focus {
+  outline: none;
+}
+
 .topbar {
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr) auto;

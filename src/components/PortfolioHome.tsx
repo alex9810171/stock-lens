@@ -12,7 +12,11 @@ import { useActivePortfolio } from './PortfolioPanel.tsx'
 startBackup()
 
 /** 還沒有投資組合時的說明，有的話顯示選中的那一個 */
-export function PortfolioHome({ directory }: { directory: Directory }) {
+export function PortfolioHome({ directory, asking, onCloseAssistant }: {
+  directory: Directory
+  asking: boolean
+  onCloseAssistant: () => void
+}) {
   const active = useActivePortfolio()
   const [adding, setAdding] = useState(false)
   const [backup, setBackup] = useState<PortfolioData | null>(null)
@@ -22,7 +26,17 @@ export function PortfolioHome({ directory }: { directory: Directory }) {
     if (isEmpty) void loadBackup().then(setBackup)
   }, [isEmpty])
 
-  if (active) return <PortfolioPage key={active.id} portfolio={active} directory={directory} />
+  if (active) {
+    return (
+      <PortfolioPage
+        key={active.id}
+        portfolio={active}
+        directory={directory}
+        asking={asking}
+        onCloseAssistant={onCloseAssistant}
+      />
+    )
+  }
   return (
     <main className="stage">
       <div className="message empty">

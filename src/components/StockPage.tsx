@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { stockTopic } from '../lib/aiTopics.ts'
 import type { Directory } from '../lib/directory.ts'
 import { marketLabel } from '../lib/stocks.ts'
 import {
@@ -49,6 +50,7 @@ export function StockPage(props: Props) {
   // 展開過才載入，收合後保留對話
   const [asked, setAsked] = useState(asking)
   if (asking && !asked) setAsked(true)
+  const topic = useMemo(() => stockTopic(stock, view), [stock, view])
 
   return (
     <>
@@ -89,7 +91,7 @@ export function StockPage(props: Props) {
           </Suspense>
         </div>
       </main>
-      {asked && <Assistant stock={stock} view={view} open={asking} onClose={onCloseAssistant} />}
+      {asked && <Assistant topic={topic} open={asking} onClose={onCloseAssistant} />}
     </>
   )
 }

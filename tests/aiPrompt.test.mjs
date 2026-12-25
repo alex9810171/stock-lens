@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildFollowUp, buildPrompt } from '../src/lib/aiPrompt.ts'
+import {
+  buildEtfPrompt,
+  buildFollowUp,
+  buildPortfolioPrompt,
+  buildPrompt,
+} from '../src/lib/aiPrompt.ts'
 import { monthsBefore } from '../src/lib/dates.ts'
 import { adjustmentDates, performanceSince } from '../src/lib/prices.ts'
 
@@ -83,6 +88,75 @@ test('區分載入失敗和沒有這項資料', () => {
   const text = buildPrompt(stock, { ...data, revenue: null, eps: [] }, '2026-12-25', '近況')
   assert.match(text, /## 月營收\n\n這項資料載入失敗/)
   assert.match(text, /## EPS（每股盈餘）\n\n這檔股票目前沒有這項資料/)
+})
+
+test('美股使用美元和股數，只附上有資料的項目', () => {
+  const text = buildPrompt(
+    { code: 'AAPL', name: 'Apple' },
+    { prices, dividends: [{ date: '2026-11-12', kind: '息', before: 100, after: 99.73, value: 0.27 }] },
+    '2026-12-25',
+    '近況',
+  )
+  assert.match(text, /美股「Apple（AAPL）」/)
+  assert.match(text, /單位為美元，股價已依股票分割調整/)
+  assert.match(text, /收盤價：110\.00 美元/)
+  assert.match(text, /500 萬股/)
+  assert.match(text, /\| 2026-11-12 \| 除息 \| 0\.27 \| 0\.27% \|/)
+  assert.doesNotMatch(text, /本益比|月營收|張|證券交易所|undefined|NaN/)
+})
+
+test('財報和融資融券有附上時才列出', () => {
+  const financials = [
+    { date: '2026-09-30', revenue: 1e9, grossMargin: null, operatingMargin: 20, netMargin: 15, parentIncome: 1.5e8, netIncome: 1.6e8, roe: null, debtRatio: 40 },
+  ]
+  const margin = [
+    { date: '2026-12-23', margin: 100, marginChange: 5, short: 0, shortChange: 0 },
+    { date: '2026-12-24', margin: 90, marginChange: -10, short: 9, shortChange: 9 },
+  ]
+  const text = buildPrompt(stock, { ...data, financials, margin }, '2026-12-25', '近況')
+  assert.match(text, /\| 2026 Q3 \| 10 億 \| — \| 20\.00% \| 15\.00% \| 1\.5 億 \| — \| 40\.00% \|/)
+  assert.match(text, /融資餘額：90 張，從 2026-12-23 起增減 -10 張/)
+  assert.match(text, /券資比：10\.00%/)
+  assert.doesNotMatch(buildPrompt(stock, data, '2026-12-25', '近況'), /融資|## 財報/)
+})
+
+test('ETF 比較：正在比較的排在前面，說明報酬的算法', () => {
+  const returns = (value) => ({ '1w': 1, '1m': 2, '3m': value, '6m': 4, '1y': null })
+  const row = (code, value) => ({
+    code,
+    name: code,
+    price: returns(value - 1),
+    total: returns(value),
+    dividendYield: 3.5,
+    drawdown: -12,
+    isYoung: code === 'B',
+  })
+  const text = buildEtfPrompt(
+    { rows: [row('A', 5), row('B', -3)], selected: ['B'], period: { id: '3m', label: '3 個月' }, date: '2026-12-24' },
+    '2026-12-25',
+    '漲跌差在哪裡？',
+  )
+  assert.ok(text.indexOf('| B（B） | -4.00% | -3.00% | 1.00 |') < text.indexOf('| A（A） | +4.00% | +5.00% | 1.00 |'))
+  assert.match(text, /沒有換算匯率/)
+  assert.match(text, /上市不到 1 年/)
+  assert.doesNotMatch(text, /−|undefined|NaN|null/)
+})
+
+test('投資組合：列出總計和持股，不包含交易紀錄，也不要求調整建議', () => {
+  const total = { value: 1000, cost: 800, change: 5, unrealized: 200, realized: -50, dividends: 30, fx: 12, xirr: null }
+  const holding = { code: '2330', valueTwd: 1000, unrealizedTwd: 200, costTwd: 800, unrealizedFx: 0, dividendsTwd: 30 }
+  const text = buildPortfolioPrompt(
+    { name: '存股', date: '2026-12-24', rate: 33.045, total, holdings: [holding], nameOf: () => '台積電' },
+    '2026-12-25',
+    '集中嗎？',
+  )
+  assert.match(text, /投資組合「存股」/)
+  assert.match(text, /未實現損益：\+200（\+25\.00%）/)
+  assert.match(text, /已實現損益：-50/)
+  assert.match(text, /年化報酬率（XIRR，包含股利和已實現損益）：—/)
+  assert.match(text, /\| 台積電（2330） \| 100\.00% \| 1,000 \| \+200 \| \+25\.00% \| 0 \| 30 \|/)
+  assert.match(text, /不要建議加碼、減碼/)
+  assert.doesNotMatch(text, /−|undefined|NaN|null/)
 })
 
 test('追問只包含問題，不重複附上數據', () => {

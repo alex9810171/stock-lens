@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { buildFollowUp, buildPrompt, DATA_NAMES, type PromptData } from '../lib/aiPrompt.ts'
-import { todayInTaipei } from '../lib/dates.ts'
-import { loadPromptData } from '../lib/promptData.ts'
-import { SUGGESTIONS } from '../lib/questions.ts'
-import type { ViewId } from '../lib/route.ts'
-import type { Stock } from '../lib/stocks.ts'
+import type { Topic } from '../lib/aiTopics.ts'
 import { Icon } from './Icon.tsx'
 
 const AI_TOOLS = [
@@ -21,11 +16,12 @@ interface Turn {
   withData: boolean
   missing: string[]
   copied: boolean
+  /** 內容包含個人資料，還在等使用者決定要不要複製 */
+  waiting: boolean
 }
 
 interface Props {
-  stock: Stock
-  view: ViewId
+  topic: Topic
   /** 是否展開。收合時保留對話 */
   open: boolean
   onClose: () => void
@@ -41,7 +37,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** 整理問題和數據，交給使用者自己的 AI 工具回答 */
-export function Assistant({ stock, view, open, onClose }: Props) {
+export function Assistant({ topic, open, onClose }: Props) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [draft, setDraft] = useState('')
   const [withData, setWithData] = useState(true)
@@ -61,24 +57,18 @@ export function Assistant({ stock, view, open, onClose }: Props) {
   async function ask(label: string, question = label) {
     if (busy || !label.trim()) return
     setBusy(true)
-    let text = buildFollowUp(stock, question.trim())
-    let missing: string[] = []
-    if (withData) {
-      const today = todayInTaipei()
-      const data = await loadPromptData(stock.code, today)
-      const names = (Object.keys(DATA_NAMES) as (keyof PromptData)[]).filter(
-        (name) => data[name] !== undefined,
-      )
-      const failed = names.filter((name) => data[name] === null)
-      missing = failed.map((name) => DATA_NAMES[name])
-      text = failed.length === names.length ? '' : buildPrompt(stock, data, today, question.trim())
-    }
-    const copied = text !== '' && (await copyText(text))
+    const text = question.trim()
+    const { text: content, missing } = withData
+      ? await topic.build(text)
+      : { text: topic.followUp(text), missing: [] }
+    // 投資組合的數字先列出來，使用者按下複製才會放到剪貼簿
+    const waiting = withData && topic.isPrivate === true && content !== ''
+    const copied = !waiting && content !== '' && (await copyText(content))
     setTurns((list) => [
       ...list,
-      { id: list.length, question: label.trim(), text, withData, missing, copied },
+      { id: Math.max(-1, ...list.map(({ id }) => id)) + 1, question: label.trim(), text: content, withData, missing, copied, waiting },
     ])
-    if (text) {
+    if (content) {
       setDraft('')
       // 同一個 AI 對話裡追問時，不必每次都重貼整份數據
       setWithData(false)
@@ -88,7 +78,9 @@ export function Assistant({ stock, view, open, onClose }: Props) {
 
   async function copyAgain(turn: Turn) {
     const copied = await copyText(turn.text)
-    setTurns((list) => list.map((item) => (item.id === turn.id ? { ...item, copied } : item)))
+    setTurns((list) =>
+      list.map((item) => (item.id === turn.id ? { ...item, copied, waiting: false } : item)),
+    )
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -99,7 +91,7 @@ export function Assistant({ stock, view, open, onClose }: Props) {
   }
 
   const asked = new Set(turns.map((turn) => turn.question))
-  const suggestions = SUGGESTIONS[view].filter(({ label }) => !asked.has(label))
+  const suggestions = topic.suggestions.filter(({ label }) => !asked.has(label))
 
   return (
     <>
@@ -120,9 +112,17 @@ export function Assistant({ stock, view, open, onClose }: Props) {
         </div>
 
         <div className="conversation" role="log">
-          {turns.length === 0 && <p className="greeting">想了解{stock.name}的什麼？</p>}
+          {turns.length === 0 && <p className="greeting">想了解{topic.name}的什麼？</p>}
           {turns.map((turn) => (
-            <TurnView key={turn.id} turn={turn} onCopy={() => void copyAgain(turn)} />
+            <TurnView
+              key={turn.id}
+              turn={turn}
+              onCopy={() => void copyAgain(turn)}
+              onDiscard={() => {
+                setTurns((list) => list.filter(({ id }) => id !== turn.id))
+                setWithData(true)
+              }}
+            />
           ))}
           {suggestions.length > 0 && (
             <div className="suggestions">
@@ -176,7 +176,8 @@ export function Assistant({ stock, view, open, onClose }: Props) {
   )
 }
 
-function describeTurn({ text, withData, missing, copied }: Turn): string {
+function describeTurn({ text, withData, missing, copied, waiting }: Turn): string {
+  if (waiting) return '下面是會複製的內容，包含你的持股和金額。確認後再複製，貼到 AI 工具就會送到該公司。'
   if (!text) return '資料都沒有載入成功，請稍後再試一次。'
   const content = withData ? '問題和數據' : '問題'
   const lack = missing.length > 0 ? `缺少載入失敗的資料：${missing.join('、')}。` : ''
@@ -185,7 +186,11 @@ function describeTurn({ text, withData, missing, copied }: Turn): string {
   return `已複製${content}，${where}${lack}`
 }
 
-function TurnView({ turn, onCopy }: { turn: Turn; onCopy: () => void }) {
+function TurnView({ turn, onCopy, onDiscard }: {
+  turn: Turn
+  onCopy: () => void
+  onDiscard: () => void
+}) {
   const [expanded, setExpanded] = useState(false)
   const showText = turn.text !== '' && (expanded || !turn.copied)
   return (
@@ -193,7 +198,17 @@ function TurnView({ turn, onCopy }: { turn: Turn; onCopy: () => void }) {
       <p className="question">{turn.question}</p>
       <div className="reply">
         <p>{describeTurn(turn)}</p>
-        {turn.text && (
+        {turn.waiting && (
+          <div className="tools">
+            <button type="button" className="button primary" onClick={onCopy}>
+              複製這些內容
+            </button>
+            <button type="button" className="button" onClick={onDiscard}>
+              不要複製
+            </button>
+          </div>
+        )}
+        {turn.text && !turn.waiting && (
           <>
             <div className="tools">
               {AI_TOOLS.map(({ name, url }) => (

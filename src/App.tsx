@@ -44,7 +44,7 @@ export function App() {
   const directory = useDirectory(code !== null && isUsCode(code))
   const stock = code === null ? null : stockOf(directory, code)
   // 沒有可以問的內容時不顯示「問 AI」
-  const canAsk = stock !== null
+  const canAsk = ['stock', 'etf', 'portfolio'].includes(route.page)
   const asking = canAsk && (wide ? assistant : sliding)
 
   useEffect(() => {
@@ -78,8 +78,22 @@ export function App() {
     return () => removeEventListener('keydown', handleKeyDown)
   }, [wide, sliding])
 
+  const pageProps = { directory, asking, onCloseAssistant: () => setAsking(false) }
+
   return (
     <div className="app">
+      {/* 只有用鍵盤操作時才看得到，不必先經過整個左側清單 */}
+      <button
+        type="button"
+        className="button skip"
+        onClick={() => {
+          const main = document.querySelector('main')
+          main?.setAttribute('tabindex', '-1')
+          main?.focus()
+        }}
+      >
+        跳到主要內容
+      </button>
       <header className="topbar">
         <a className="brand" href="#" title="市場總覽">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -122,16 +136,14 @@ export function App() {
             stock={stock}
             view={route.page === 'stock' ? route.view : 'overview'}
             from={route.page === 'stock' ? route.from : undefined}
-            directory={directory}
-            asking={asking}
-            onCloseAssistant={() => setAsking(false)}
+            {...pageProps}
           />
         ) : (
           <Suspense fallback={<main className="stage" />}>
             {route.page === 'home' && <HomePage directory={directory} />}
             {route.page === 'screener' && <ScreenerPage directory={directory} />}
-            {route.page === 'etf' && EtfPage && <EtfPage directory={directory} />}
-            {route.page === 'portfolio' && PortfolioHome && <PortfolioHome directory={directory} />}
+            {route.page === 'etf' && EtfPage && <EtfPage {...pageProps} />}
+            {route.page === 'portfolio' && PortfolioHome && <PortfolioHome {...pageProps} />}
           </Suspense>
         )}
       </div>

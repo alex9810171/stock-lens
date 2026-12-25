@@ -1,5 +1,5 @@
-import type { ViewId } from './route.ts'
-import { IS_LOCAL } from './source.ts'
+import { viewsFor, type ViewId } from './route.ts'
+import type { Stock } from './stocks.ts'
 
 export interface Suggestion {
   label: string
@@ -7,15 +7,10 @@ export interface Suggestion {
   question?: string
 }
 
-export const SUMMARY: Suggestion = {
-  label: '整理近況重點',
-  question: `請整理這檔股票的近況。依序說明股價與均線、本益比、營收、EPS${
-    IS_LOCAL ? '、三大法人' : ''
-  }，最後列出彼此矛盾或值得進一步查證的地方。`,
-}
+const SUMMARY: Suggestion = { label: '整理近況重點' }
 
 /** 依照中間視窗正在看的內容，提供相關的問題 */
-export const SUGGESTIONS: Record<ViewId, Suggestion[]> = {
+const SUGGESTIONS: Record<ViewId, Suggestion[]> = {
   overview: [
     SUMMARY,
     { label: '股價和三條均線的關係說明了什麼？' },
@@ -50,3 +45,34 @@ export const SUGGESTIONS: Record<ViewId, Suggestion[]> = {
   ],
   compare: [{ label: '這幾檔的走勢差在哪裡？' }, SUMMARY],
 }
+
+/** 「整理近況重點」要依序說明的項目，只列這檔股票有的資料 */
+const TOPICS: [ViewId, string][] = [
+  ['valuation', '本益比'],
+  ['revenue', '營收'],
+  ['eps', 'EPS'],
+  ['institutional', '三大法人'],
+  ['dividends', '配息'],
+]
+
+export function suggestionsFor(
+  stock: Pick<Stock, 'market' | 'kind'>,
+  view: ViewId,
+  views: ViewId[] = viewsFor(stock).map(({ id }) => id),
+): Suggestion[] {
+  const topics = ['股價與均線', ...TOPICS.filter(([id]) => views.includes(id)).map(([, name]) => name)]
+  const question = `請整理這檔${stock.kind === 'etf' ? ' ETF ' : '股票'}的近況。依序說明${topics.join('、')}，最後列出彼此矛盾或值得進一步查證的地方。`
+  return SUGGESTIONS[view].map((item) => (item === SUMMARY ? { ...item, question } : item))
+}
+
+export const ETF_SUGGESTIONS: Suggestion[] = [
+  { label: '這幾檔的漲跌差在哪裡？' },
+  { label: '配息和股價漲跌各貢獻多少？' },
+  { label: '哪幾檔的回落比較大？' },
+]
+
+export const PORTFOLIO_SUGGESTIONS: Suggestion[] = [
+  { label: '哪幾檔對損益影響最大？' },
+  { label: '持股是不是集中在少數幾檔？' },
+  { label: '匯率影響了多少？' },
+]

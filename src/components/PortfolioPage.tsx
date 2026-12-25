@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { portfolioTopic } from '../lib/aiTopics.ts'
 import { SLOT_COLORS } from '../lib/colors.ts'
 import { monthsBefore } from '../lib/dates.ts'
 import { stockOf, type Directory } from '../lib/directory.ts'
@@ -32,6 +33,7 @@ import { settings, updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { showToast } from '../lib/toast.ts'
 import { usePortfolio, type PortfolioSummary } from '../lib/usePortfolio.ts'
+import { Assistant } from './Assistant.tsx'
 import { ChoiceButtons } from './ChoiceButtons.tsx'
 import { DataTable } from './DataTable.tsx'
 import { LineChart, type LineSeries } from './LineChart.tsx'
@@ -56,12 +58,14 @@ const BENCHMARKS = [
 interface Props {
   portfolio: Portfolio
   directory: Directory
+  asking: boolean
+  onCloseAssistant: () => void
 }
 
 /** undefined 是沒有打開，null 是新增 */
 type Editing = Trade | null | undefined
 
-export function PortfolioPage({ portfolio, directory }: Props) {
+export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }: Props) {
   const { benchmark, portfolioCurrency } = useStore(settings)
   const summary = usePortfolio(portfolio, [benchmark])
   const [editing, setEditing] = useState<Editing>(undefined)
@@ -70,89 +74,104 @@ export function PortfolioPage({ portfolio, directory }: Props) {
   const isEmpty = portfolio.trades.length === 0
   const inTwd = portfolioCurrency === 'twd'
   const before = total.value - total.change
+  const topic = useMemo(
+    () =>
+      portfolioTopic({
+        name: portfolio.name,
+        date: holdings.reduce((latest, { market }) => (market.date > latest ? market.date : latest), ''),
+        rate: rates.latest?.rate,
+        total,
+        holdings,
+        nameOf: (code) => stockOf(directory, code).name,
+      }),
+    [portfolio.name, holdings, total, rates, directory],
+  )
 
   return (
-    <main className="stage">
-      <div className="quote">
-        <h1>{portfolio.name}</h1>
-        {!isEmpty && (
-          <>
-            <strong>{summary.loading && holdings.length === 0 ? '…' : formatAmount(total.value)}</strong>
-            {before > 0 && (
-              <span className={`pill ${directionOf(Math.round(total.change))}`}>
-                單日 {formatSignedAmount(total.change)}（{formatGrowth((total.change / before) * 100)}）
-              </span>
-            )}
-            <span className="muted">
-              新台幣{rates.latest && `，1 美元 = ${formatPrice(rates.latest.rate)}`}
-            </span>
-          </>
-        )}
-        <div className="actions">
-          <button type="button" className="button primary" onClick={() => setEditing(null)}>
-            ＋ 記錄交易
-          </button>
-          <PortfolioMenu portfolio={portfolio} />
-        </div>
-      </div>
-
-      <div className="view">
-        <div className="window">
-          {isEmpty ? (
-            <div className="message">
-              <p>還沒有交易。記錄第一筆買進後，就能看到市值和損益。</p>
-              <button type="button" className="button primary" onClick={() => setEditing(null)}>
-                ＋ 記錄交易
-              </button>
-            </div>
-          ) : (
+    <>
+      <main className="stage">
+        <div className="quote">
+          <h1>{portfolio.name}</h1>
+          {!isEmpty && (
             <>
-              <Problems summary={summary} directory={directory} />
-              <Suggestions portfolio={portfolio} summary={summary} directory={directory} />
-              <Overview summary={summary} inTwd={inTwd} />
-              <GrowthChart portfolio={portfolio} summary={summary} />
-              <div className="window-head">
-                <ChoiceButtons
-                  label="下方的表格"
-                  options={[
-                    { value: 'holdings', label: '持股' },
-                    { value: 'trades', label: `交易紀錄（${portfolio.trades.length}）` },
-                  ]}
-                  value={tab}
-                  onChange={setTab}
-                />
-                <ChoiceButtons
-                  label="金額單位"
-                  options={[
-                    { value: 'twd', label: '台幣合計' },
-                    { value: 'native', label: '各自幣別' },
-                  ]}
-                  value={portfolioCurrency}
-                  onChange={(value) => updateSettings({ portfolioCurrency: value })}
-                />
-              </div>
-              {tab === 'holdings' ? (
-                <Holdings summary={summary} directory={directory} inTwd={inTwd} />
-              ) : (
-                <Trades portfolio={portfolio} directory={directory} onEdit={setEditing} />
+              <strong>{summary.loading && holdings.length === 0 ? '…' : formatAmount(total.value)}</strong>
+              {before > 0 && (
+                <span className={`pill ${directionOf(Math.round(total.change))}`}>
+                  單日 {formatSignedAmount(total.change)}（{formatGrowth((total.change / before) * 100)}）
+                </span>
               )}
-              <p className="muted note">
-                平均成本用移動平均法計算，包含買進手續費。未實現損益沒有扣除將來賣出的費用。
-                年化報酬率是 XIRR，包含股利和已實現損益，未滿 1 個月不計算。匯率影響已經包含在損益裡。
-              </p>
+              <span className="muted">
+                新台幣{rates.latest && `，1 美元 = ${formatPrice(rates.latest.rate)}`}
+              </span>
             </>
           )}
+          <div className="actions">
+            <button type="button" className="button primary" onClick={() => setEditing(null)}>
+              ＋ 記錄交易
+            </button>
+            <PortfolioMenu portfolio={portfolio} />
+          </div>
         </div>
-      </div>
-      {editing !== undefined && (
-        <TradeDialog
-          portfolio={portfolio}
-          directory={directory}
-          trade={editing ?? undefined}
-          onClose={() => setEditing(undefined)}
-        />
-      )}
-    </main>
+
+        <div className="view">
+          <div className="window">
+            {isEmpty ? (
+              <div className="message">
+                <p>還沒有交易。記錄第一筆買進後，就能看到市值和損益。</p>
+                <button type="button" className="button primary" onClick={() => setEditing(null)}>
+                  ＋ 記錄交易
+                </button>
+              </div>
+            ) : (
+              <>
+                <Problems summary={summary} directory={directory} />
+                <Suggestions portfolio={portfolio} summary={summary} directory={directory} />
+                <Overview summary={summary} inTwd={inTwd} />
+                <GrowthChart portfolio={portfolio} summary={summary} />
+                <div className="window-head">
+                  <ChoiceButtons
+                    label="下方的表格"
+                    options={[
+                      { value: 'holdings', label: '持股' },
+                      { value: 'trades', label: `交易紀錄（${portfolio.trades.length}）` },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                  <ChoiceButtons
+                    label="金額單位"
+                    options={[
+                      { value: 'twd', label: '台幣合計' },
+                      { value: 'native', label: '各自幣別' },
+                    ]}
+                    value={portfolioCurrency}
+                    onChange={(value) => updateSettings({ portfolioCurrency: value })}
+                  />
+                </div>
+                {tab === 'holdings' ? (
+                  <Holdings summary={summary} directory={directory} inTwd={inTwd} />
+                ) : (
+                  <Trades portfolio={portfolio} directory={directory} onEdit={setEditing} />
+                )}
+                <p className="muted note">
+                  平均成本用移動平均法計算，包含買進手續費。未實現損益沒有扣除將來賣出的費用。
+                  年化報酬率是 XIRR，包含股利和已實現損益，未滿 1 個月不計算。匯率影響已經包含在損益裡。
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+        {editing !== undefined && (
+          <TradeDialog
+            portfolio={portfolio}
+            directory={directory}
+            trade={editing ?? undefined}
+            onClose={() => setEditing(undefined)}
+          />
+        )}
+      </main>
+      {asking && <Assistant topic={topic} open onClose={onCloseAssistant} />}
+    </>
   )
 }
 

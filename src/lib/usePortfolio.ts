@@ -10,6 +10,7 @@ import {
   type Holding,
   type Portfolio,
   type Position,
+  type Totals,
 } from './portfolio.ts'
 import { useRates, type Rates } from './useRates.ts'
 import { useSeries, type SeriesResult } from './useSeries.ts'
@@ -24,20 +25,6 @@ export interface PortfolioSummary {
   rates: Rates
   loading: boolean
   total: Totals
-}
-
-export interface Totals {
-  value: number
-  cost: number
-  /** 最新一個交易日的漲跌 */
-  change: number
-  unrealized: number
-  realized: number
-  dividends: number
-  /** 損益中因為匯率變動產生的部分，包含已實現 */
-  fx: number
-  /** 年化報酬率（%） */
-  xirr: number | null
 }
 
 const sum = <T>(items: T[], valueOf: (item: T) => number) =>

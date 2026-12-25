@@ -185,6 +185,21 @@ export function evaluate(position: Position, market: MarketValue): Holding {
   }
 }
 
+/** 整個投資組合的台幣合計 */
+export interface Totals {
+  value: number
+  cost: number
+  /** 最新一個交易日的漲跌 */
+  change: number
+  unrealized: number
+  realized: number
+  dividends: number
+  /** 損益中因為匯率變動產生的部分，包含已實現 */
+  fx: number
+  /** 年化報酬率（%） */
+  xirr: number | null
+}
+
 /** 一段時間的現金流，買進是負數，賣出和股利是正數 */
 export interface CashFlow {
   date: string

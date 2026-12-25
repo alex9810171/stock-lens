@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SUGGESTIONS } from '../src/lib/questions.ts'
+import {
+  ETF_SUGGESTIONS,
+  PORTFOLIO_SUGGESTIONS,
+  suggestionsFor,
+} from '../src/lib/questions.ts'
 import { modeOf, parseRoute, routeTo, viewsFor } from '../src/lib/route.ts'
 
 const local = (hash) => parseRoute(hash, true)
@@ -64,9 +68,22 @@ test('每種股票只顯示有資料的分頁，上市三大法人只在本機�
 })
 
 test('每個功能都有不重複的建議問題', () => {
-  for (const { id } of viewsFor(TWSE, true)) {
-    const labels = SUGGESTIONS[id].map(({ label }) => label)
-    assert.ok(labels.length >= 2, id)
-    assert.equal(new Set(labels).size, labels.length, id)
+  const views = idsOf(TWSE, true)
+  const lists = [
+    ...views.map((id) => suggestionsFor(TWSE, id, views)),
+    ETF_SUGGESTIONS,
+    PORTFOLIO_SUGGESTIONS,
+  ]
+  for (const list of lists) {
+    const labels = list.map(({ label }) => label)
+    assert.ok(labels.length >= 2)
+    assert.equal(new Set(labels).size, labels.length)
   }
+})
+
+test('「整理近況重點」只要求說明有資料的項目', () => {
+  const ask = (stock, isLocal) => suggestionsFor(stock, 'overview', idsOf(stock, isLocal))[0].question
+  assert.match(ask(TWSE, true), /本益比、營收、EPS、三大法人、配息/)
+  assert.doesNotMatch(ask(TWSE, false), /三大法人|配息/)
+  assert.match(ask({ market: 'us', kind: 'stock' }, true), /依序說明股價與均線、配息，/)
 })

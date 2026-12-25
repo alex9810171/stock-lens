@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { Directory } from '../lib/directory.ts'
 import type { Portfolio } from '../lib/portfolio.ts'
 import {
   exportPortfolios,
@@ -10,13 +11,14 @@ import { portfolioStore } from '../lib/portfolioStore.ts'
 import { updateSettings } from '../lib/settings.ts'
 import { useStore } from '../lib/storage.ts'
 import { showToast } from '../lib/toast.ts'
+import { CsvDialog } from './CsvDialog.tsx'
 import { Dialog } from './Dialog.tsx'
 import { Menu, MenuButton } from './Menu.tsx'
 import { NameDialog } from './NameDialog.tsx'
 
 /** 投資組合的其他功能 */
-export function PortfolioMenu({ portfolio }: { portfolio: Portfolio }) {
-  const [dialog, setDialog] = useState<'rename' | 'fees' | null>(null)
+export function PortfolioMenu({ portfolio, directory }: { portfolio: Portfolio; directory: Directory }) {
+  const [dialog, setDialog] = useState<'rename' | 'fees' | 'csv' | null>(null)
   return (
     <>
       <Menu label="更多 ▾">
@@ -30,7 +32,15 @@ export function PortfolioMenu({ portfolio }: { portfolio: Portfolio }) {
         >
           定期定額試算
         </MenuButton>
+        <MenuButton
+          onClick={() => {
+            location.hash = '#/dividends'
+          }}
+        >
+          股利行事曆
+        </MenuButton>
         <hr />
+        <MenuButton onClick={() => setDialog('csv')}>匯入交易（CSV）</MenuButton>
         <MenuButton onClick={exportPortfolios}>匯出全部組合</MenuButton>
         <ImportButton />
         <hr />
@@ -45,6 +55,9 @@ export function PortfolioMenu({ portfolio }: { portfolio: Portfolio }) {
         />
       )}
       {dialog === 'fees' && <FeeDialog onClose={() => setDialog(null)} />}
+      {dialog === 'csv' && (
+        <CsvDialog portfolio={portfolio} directory={directory} onClose={() => setDialog(null)} />
+      )}
     </>
   )
 }

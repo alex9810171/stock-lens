@@ -58,10 +58,11 @@ export interface Position {
 // 同一天的順序：分割和配股在開盤前生效，然後先買後賣
 const ORDER: Record<TradeKind, number> = { split: 0, stock: 1, buy: 2, sell: 3, cash: 4 }
 
-export const sortTrades = (trades: Trade[]): Trade[] =>
-  trades.toSorted((a, b) =>
-    a.date === b.date ? ORDER[a.kind] - ORDER[b.kind] : a.date < b.date ? -1 : 1,
-  )
+/** 計算損益的順序：先看日期，同一天依種類 */
+export const compareTrades = (a: Trade, b: Trade): number =>
+  a.date === b.date ? ORDER[a.kind] - ORDER[b.kind] : a.date < b.date ? -1 : 1
+
+export const sortTrades = (trades: Trade[]): Trade[] => trades.toSorted(compareTrades)
 
 /** 小數股相減後可能剩下極小的誤差，視為已經賣完 */
 const DUST = 1e-6

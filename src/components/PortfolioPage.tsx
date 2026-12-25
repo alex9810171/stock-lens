@@ -8,7 +8,7 @@ import {
   formatAmount,
   formatAxisNumber,
   formatGrowth,
-  formatMoney,
+  formatAxisMoney,
   formatPercent,
   formatPrice,
   formatShares,
@@ -109,7 +109,7 @@ export function PortfolioPage({ portfolio, directory, asking, onCloseAssistant }
             <button type="button" className="button primary" onClick={() => setEditing(null)}>
               ＋ 記錄交易
             </button>
-            <PortfolioMenu portfolio={portfolio} />
+            <PortfolioMenu portfolio={portfolio} directory={directory} />
           </div>
         </div>
 
@@ -425,7 +425,7 @@ function GrowthChart({ portfolio, summary }: { portfolio: Portfolio; summary: Po
             label={`${portfolio.name}的${kind === 'growth' ? '累計報酬率' : '台幣市值'}走勢`}
             dates={dates}
             series={lines}
-            formatAxis={kind === 'growth' ? (value) => `${formatAxisNumber(value)}%` : formatMoney}
+            formatAxis={kind === 'growth' ? (value) => `${formatAxisNumber(value)}%` : formatAxisMoney}
             selected={selected}
             onSelect={setSelected}
           />

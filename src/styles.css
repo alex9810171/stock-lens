@@ -271,6 +271,61 @@ button.menu-item {
   box-shadow: 0 10px 40px var(--shadow);
 }
 
+.dialog.wide {
+  width: min(900px, calc(100vw - 24px));
+}
+
+.csv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* 用文字當按鈕，實際的檔案欄位蓋在上面，鍵盤仍然可以操作 */
+.file-button {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.file-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-button.disabled {
+  opacity: 0.55;
+}
+
+.csv-preview .table-scroll {
+  height: min(320px, 45dvh);
+  min-height: 0;
+}
+
+.csv-preview th:last-child,
+.csv-preview td:last-child {
+  text-align: left;
+}
+
+.csv-notes {
+  display: inline-block;
+  min-width: 200px;
+  text-align: left;
+  white-space: normal;
+}
+
+tr.rejected {
+  background: var(--notice);
+}
+
 .dialog::backdrop {
   background: rgb(23 32 43 / 40%);
 }

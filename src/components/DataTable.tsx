@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 interface Props {
   headings: ReactNode[]
   /** 每列的第一格是該列的標題，例如日期 */
-  rows: { key: string; cells: ReactNode[] }[]
+  rows: { key: string; cells: ReactNode[]; className?: string }[]
   /** 不限制高度，跟著頁面一起捲動。寬度不夠時仍然可以左右捲動 */
   flow?: boolean
 }
@@ -24,8 +24,8 @@ export function DataTable({ headings, rows, flow }: Props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ key, cells: [title, ...values] }) => (
-            <tr key={key}>
+          {rows.map(({ key, className, cells: [title, ...values] }) => (
+            <tr key={key} className={className}>
               <th scope="row">{title}</th>
               {values.map((value, index) => (
                 <td key={index}>{value}</td>

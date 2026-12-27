@@ -27,8 +27,12 @@
 
 ### 分支
 
-- **`main`**：直接在這裡開發。包含上櫃、美股、ETF、投資組合、市場總覽和詳情頁、選股、定期定額、股利行事曆、深色模式，以及「問 AI」直接回答。啟用部署後，推送到 `main` 會更新公開網站，測試或建置失敗時不會發布。
+- **`main`**：直接在這裡開發。包含上櫃、美股、ETF、投資組合、市場總覽和詳情頁、選股、定期定額、股利行事曆、深色模式，以及「問 AI」直接回答。推送到 `main` 會自動更新公開網站（只改 `.md` 檔時除外），測試或建置失敗時不會發布。
 - **`data`**：累積的開放資料，由 GitHub Actions 寫入，不要手動修改。
+
+### 公開網站
+
+2026-12-27 上線：<https://alex9810171.github.io/stock-lens/>。已檢查過首頁和個股（電腦和手機寬度）、選股（電腦）和即將除權息（手機）。股價從 2026-12-23 開始累積，所以 K 線還很短。
 
 ### 接手後先做
 
@@ -37,11 +41,10 @@
 
 ### 等待中
 
-- 自動把新資料存進 `data` 分支還沒有實際發生過。2026-12-28（週一）21:23 之後，看 `data` 分支有沒有新的「Update market data」commit，以及裡面有沒有上櫃（`tpex`）、指數（`index-twse`、`index-tpex`）和除權息預告（`market.json`）。
+- 確認排程會存入新交易日的資料。2026-12-27 手動執行「Update market data」成功，`data` 分支已經有上櫃、指數和除權息預告。排程在這之前也成功跑過三次，沒有 commit 是因為 12-24 之後還沒有新的交易日。2026-12-29（週二）中午以後，看 `data` 分支有沒有 2026-12-28 的股價。
 - 歷史資料下載已停止。約 2,400 檔中存了 439 檔，使用者要求時才重新開始，執行 `npm run save-history` 會接著下載。
 - 公開版由訪客的瀏覽器向 FinMind 查詢歷史資料，已寫好、預設關閉，開關是 `PUBLIC_FINMIND`。等 FinMind 回信同意後才能打開。詢問信的草稿在「公開網站的歷史資料」，不知道使用者寄出了沒有，要先問使用者。
-- 部署流程 `.github/workflows/deploy.yml` 已寫好，尚未啟用。
-- 手機連線還沒有開放，做法見「在手機上使用」。
+- 用手機連到本機版還沒有開放，做法見「在手機上使用」。
 
 ### 只在原本那台電腦上
 
@@ -90,16 +93,17 @@
 
 repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions 頁面會顯示灰色的 Skipped，這是正常的。
 
-### 啟用部署
+### 部署設定
 
-以下都在 GitHub 網頁上操作，要由使用者決定並執行：
+2026-12-27 已經啟用。以下設定都在 GitHub 網頁上，要改之前先得到使用者同意：
 
-1. 把 repo 改成公開：Settings → General → Danger Zone → Change visibility。公開後，所有 commit 的作者 email 也會公開。
-2. 選擇發布方式：Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
-3. 打開開關：Settings → Secrets and variables → Actions → Variables 分頁，新增 `DEPLOY_PAGES`，值是 `true`。
-4. 發布第一次：Actions → Deploy site → Run workflow。完成後網址是 `https://alex9810171.github.io/stock-lens/`。
+- repo 是公開的，所有 commit 的內容和作者 email 任何人都看得到。推送前要確認沒有不能公開的資料。
+- Settings → Pages → Build and deployment → Source 是「GitHub Actions」。
+- Settings → Secrets and variables → Actions → Variables 分頁的 `DEPLOY_PAGES` 是 `true`。
 
 要暫停自動發布時，把 `DEPLOY_PAGES` 改成 `false`。已經發布的網站會留著，要下架請到 Settings → Pages 取消發布。
+
+網站偶爾打不開、顯示連線中斷時，先重新整理。2026-12-27 在使用者的電腦上，用 IPv6 連到 GitHub Pages 約有一半會中斷，其他人的 GitHub Pages 網站也一樣，IPv4 則都正常，所以不是網站的問題。
 
 ## 資料來源
 
@@ -229,12 +233,13 @@ FinMind 回信同意後，打開開關的步驟：
 本機版啟動時，以及之後每隔 3 小時以上重新打開網頁時，會自己下載最新的開放資料到 `local/data`，補上 `data` 分支還沒有的部分。兩邊都有的日期以 `data` 分支為準。
 
 - `data` 資料夾就是 `data` 分支（git worktree），不屬於 `main`。`start.cmd` 啟動時會自動更新，也可以執行 `npm run sync-data`。
-- `.github/workflows/update-data.yml` 在台灣時間週一到週五 21:23 執行，隔天 06:47 再補一次。平常不要在本機執行 `npm run update-data`，否則 `data` 資料夾會有未提交的變動，之後可能無法自動更新。
+- `.github/workflows/update-data.yml` 在台灣時間週一到週五 21:23 執行，隔天 06:47 再補一次。GitHub 的排程常常延遲幾個小時，例如 2026-12-25 21:23 那次到隔天 03:22 才執行。平常不要在本機執行 `npm run update-data`，否則 `data` 資料夾會有未提交的變動，之後可能無法自動更新。
 - 重複執行不會產生重複資料。下載失敗、日期不合理，或有數值的股票比前一次少一成以上時，保留原本的資料。月營收和 EPS 是各公司陸續公布，所以逐檔合併，不刪除已經存好的公司。
 - CSV 可以更正已經存好的資料，OpenAPI 只補缺少的部分。
 - 上櫃的資料放在 `data/tpex`，和上市分開，日期和筆數才能各自檢查。
 - 每個交易日約增加 170 KB，一年約 42 MB。
-- `npm run build` 建置的是公開版，沒有三大法人，預設也不會查詢 FinMind。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
+- 資料檔都是一筆一行，方便閱讀和比對，查詢次數和投資組合備份除外。`data` 分支的表格由 `store.ts` 的 `serialize` 產生，其他檔案用 `toText`。
+- `npm run build` 建置的是公開版，沒有上市股票的三大法人，預設也不會查詢 FinMind。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
 
 ## 本機的歷史資料
 
@@ -284,9 +289,9 @@ FinMind 回信同意後，打開開關的步驟：
 
 ### 在手機上使用
 
-目前兩種方式都沒有啟用，要由使用者決定：
+第一種已經可以使用，第二種還沒有啟用，要由使用者決定：
 
-1. **公開版**：啟用部署後，手機用網址就能看。只有台股開放資料，沒有美股和投資組合。
+1. **公開版**：手機打開公開網站的網址就能看。只有台股開放資料，沒有美股和投資組合。
 2. **同一個 Wi-Fi**：要讓開發伺服器接受區域網路的連線，並放寬本機資料服務的限制。同一個網路上的任何人都能看到網站和投資組合備份，所以要先加上密碼之類的保護。
 
 ## 程式架構
@@ -376,6 +381,6 @@ $env:NODE_COMPILE_CACHE = "$tools\node-compile-cache"
 ## 兩台電腦或兩個帳號輪流開發
 
 - 開始前：`git pull --ff-only`，再開新的對話，讓工具讀到最新的交接內容。如果 `package-lock.json` 有變動，再執行 `npm install`。
-- 離開前：更新「目前進度」，提交並推送，做到一半也可以。
+- 離開前：更新「目前進度」，提交並推送。推送到 `main` 會更新公開網站，所以做到一半的內容先推送到另外的分支。
 - `package-lock.json` 要提交；`node_modules` 和 `.env` 不提交。
 - 換電腦、換帳號或換開發工具時，對話紀錄都可能看不到，重要決定都要寫進這份文件。

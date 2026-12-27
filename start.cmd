@@ -1,6 +1,13 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+rem Vite allows only one dev server per project, so open the site if it is already running
+if "%~1"=="" (
+  curl -s -m 5 http://localhost:5173/ | findstr /c:"<title>stock-lens</title>" >nul && (
+    start "" http://localhost:5173/
+    exit /b 0
+  )
+)
 set /p NODE_VERSION=<.nvmrc
 for %%I in ("%~dp0..\tools") do set "TOOLS=%%~fI"
 set "NODE_DIR=%TOOLS%\node-v%NODE_VERSION%-win-x64"

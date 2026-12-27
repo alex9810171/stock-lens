@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props {
   label: ReactNode
@@ -11,12 +11,31 @@ interface Props {
   children: ReactNode
 }
 
+/** 選單和畫面左右邊緣至少保留的距離 */
+const EDGE = 8
+
 /** 按一下展開的選單，點外面或按 Esc 關閉 */
 export function Menu({ label, title, plain, iconOnly, children }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  // 選單對齊按鈕的右邊，按鈕在畫面左側時會超出畫面，所以展開後再移回畫面內
+  useLayoutEffect(() => {
+    if (!open) return
+    const fit = () => {
+      const { style } = panel.current!
+      style.translate = 'none'
+      const { left, right } = panel.current!.getBoundingClientRect()
+      const overflow = Math.max(0, right - (document.documentElement.clientWidth - EDGE))
+      style.translate = `${Math.max(EDGE - left, -overflow)}px`
+    }
+    fit()
+    addEventListener('resize', fit)
+    return () => removeEventListener('resize', fit)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -53,6 +72,7 @@ export function Menu({ label, title, plain, iconOnly, children }: Props) {
       {open && (
         <div
           className="menu-panel"
+          ref={panel}
           id={id}
           onClick={(event) => {
             if ((event.target as Element).closest('[data-closes-menu]')) setOpen(false)

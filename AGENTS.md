@@ -32,7 +32,7 @@
 
 ### 公開網站
 
-2026-12-27 上線：<https://alex9810171.github.io/stock-lens/>。已檢查過首頁和個股（電腦和手機寬度）、選股（電腦）和即將除權息（手機）。股價從 2026-12-23 開始累積，所以 K 線還很短。
+2026-12-27 上線：<https://alex9810171.github.io/stock-lens/>。已檢查過首頁和個股（電腦和手機寬度）、選股（電腦）和即將除權息（手機）。累積的股價從 2026-12-23 開始，更早的由訪客的瀏覽器向 FinMind 查詢。
 
 ### 接手後先做
 
@@ -43,7 +43,7 @@
 
 - 確認排程會存入新交易日的資料。2026-12-27 手動執行「Update market data」成功，`data` 分支已經有上櫃、指數和除權息預告。排程在這之前也成功跑過三次，沒有 commit 是因為 12-24 之後還沒有新的交易日。2026-12-29（週二）中午以後，看 `data` 分支有沒有 2026-12-28 的股價。
 - 歷史資料下載已停止。約 2,400 檔中存了 439 檔，使用者要求時才重新開始，執行 `npm run save-history` 會接著下載。
-- 公開版由訪客的瀏覽器向 FinMind 查詢歷史資料，已寫好、預設關閉，開關是 `PUBLIC_FINMIND`。等 FinMind 回信同意後才能打開。詢問信的草稿在「公開網站的歷史資料」，不知道使用者寄出了沒有，要先問使用者。
+- FinMind 還沒有確認公開版的用法。使用者在 2026-12-27 決定先打開 `PUBLIC_FINMIND`，知道規定還有不確定的地方。詢問信的草稿在「公開網站的歷史資料」，不知道使用者寄出了沒有，要先問使用者。如果 FinMind 不同意，要立刻關閉。
 - 用手機連到本機版還沒有開放，做法見「在手機上使用」。
 
 ### 只在原本那台電腦上
@@ -99,7 +99,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 - repo 是公開的，所有 commit 的內容和作者 email 任何人都看得到。推送前要確認沒有不能公開的資料。
 - Settings → Pages → Build and deployment → Source 是「GitHub Actions」。
-- Settings → Secrets and variables → Actions → Variables 分頁的 `DEPLOY_PAGES` 是 `true`。
+- Settings → Secrets and variables → Actions → Variables 分頁的 `DEPLOY_PAGES` 和 `PUBLIC_FINMIND` 都是 `true`。
 
 要暫停自動發布時，把 `DEPLOY_PAGES` 改成 `false`。已經發布的網站會留著，要下架請到 Settings → Pages 取消發布。
 
@@ -110,7 +110,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 | 來源 | 用途 |
 |---|---|
 | 證交所、櫃買中心開放資料 | 每天累積，本機和公開的網站都使用 |
-| FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料、美股、匯率，以及沒有開放資料的項目。只在本機使用，公開版的開關預設關閉 |
+| FinMind（`https://api.finmindtrade.com/api/v4/data`） | 歷史資料、美股、匯率，以及沒有開放資料的項目。公開版只由訪客的瀏覽器查詢台股歷史資料，其他只在本機使用 |
 | 投信投顧公會（`https://www.sitca.org.tw/ROC/Industry`） | 台股 ETF 的淨值、費用率和前十大持股，只在本機使用 |
 | Alpha Vantage（`https://www.alphavantage.co/query`） | 美股財報、EPS、除息預告和美股 ETF 資料，要設定 key，只在本機使用 |
 
@@ -180,7 +180,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 - **可以公開展示**：上面「開放資料」表格列出的項目，都採[政府資料開放授權條款第 1 版](https://data.gov.tw/license)。條款要求標明來源，沒有標明就視為沒有取得授權，所以網頁左下角和 `data` 分支的說明都不能移除。
 - **不能公開展示**：上市股票的三大法人買賣超。證交所 2026-02-03 [回覆](https://data.gov.tw/suggests/137032)，這是對外販售的資料，沒有授權開放。
-- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。目前只在本機使用，也不能用它的歷史資料補進 `data` 分支。`history` 資料夾同樣不能提交到 git，也不能放進 `public`，否則會跟著公開版發布。
+- **不能直接公開展示**：FinMind 的[條款](https://finmind.github.io/Disclaimer/)說明，公開展示或再散布須另取得來源機關授權。公開版由訪客的瀏覽器直接查詢，網站不存檔也不轉送，所以不能用它的歷史資料補進 `data` 分支。`history` 資料夾同樣不能提交到 git，也不能放進 `public`，否則會跟著公開版發布。
 - **證交所網站的其他資料**：[使用條款](https://www.twse.com.tw/zh/terms/use.html)要求事前書面同意，已授權政府資料開放平臺的資料除外。
 - **不能用程式抓取**：證交所基本市況報導的 ETF 即時淨值（`mis.twse.com.tw`）。使用條款禁止用自動程式下載，所以只放連結。
 - **只在本機使用**：投信投顧公會的淨值、費用和持股。網站只標示「版權所有」，沒有說明能否再利用，所以不能放進公開版，查詢也要維持很低的次數。
@@ -192,7 +192,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 使用者希望公開網站也能看到完整歷史。2026-12-25 查證的結果：
 
-- **最可行，等 FinMind 確認**：由訪客的瀏覽器直接向 FinMind 查詢，網站不存檔也不轉送。FinMind 的[商業使用 Q&A](https://finmind.github.io/CommercialUse/)說明，個人沒有盈利的網站「Sponsor 即可」，[方案頁](https://finmind.github.io/Pricing/)則把非商業的 web／app 也列在免費方案。兩頁說法不同，而且免責聲明要求使用者自行確認來源機關的授權，所以要先寫信到 finmind.tw@gmail.com 確認。程式已經寫好，得到同意前開關要保持關閉。
+- **目前的做法，還沒有得到 FinMind 確認**：由訪客的瀏覽器直接向 FinMind 查詢，網站不存檔也不轉送。FinMind 的[商業使用 Q&A](https://finmind.github.io/CommercialUse/)說明，個人沒有盈利的網站「Sponsor 即可」，[方案頁](https://finmind.github.io/Pricing/)則把非商業的 web／app 也列在免費方案。兩頁說法不同，而且免責聲明要求使用者自行確認來源機關的授權，所以要先寫信到 finmind.tw@gmail.com 確認。2026-12-27 重新查過，規定沒有改變。使用者了解後決定先打開。
 - **不可行**：把 FinMind 的資料存成檔案放上網站或 `data` 分支。不論哪個方案，都禁止再散布原始資料。
 - **不可行**：購買證交所 [Data E-Shop](https://eshop.twse.com.tw/zh/) 的「每日收盤行情」。「外部使用」只能傳給自己的資訊用戶，公開或放上網路要事前書面同意，違約金 20 萬元。
 - **不可行**：TradingView 的免費嵌入圖表不支援台股，實測 `TWSE:2330` 顯示無法使用。
@@ -210,17 +210,19 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 
 技術上可行：2026-12-25 用 github.io 的網址實測，FinMind 的回應是 `Access-Control-Allow-Origin: *`，不限制從哪個網站查詢。
 
-FinMind 回信同意後，打開開關的步驟：
+收到 FinMind 回信後，把重點和日期記在這裡。
 
-1. 把回信內容的重點和日期記在這裡。
-2. Settings → Secrets and variables → Actions → Variables 分頁，新增 `PUBLIC_FINMIND`，值是 `true`。
-3. Actions → Deploy site → Run workflow，重新建置。改了變數不會自動生效。
+打開開關的步驟（2026-12-27 已完成）：
+
+1. Settings → Secrets and variables → Actions → Variables 分頁，新增 `PUBLIC_FINMIND`，值是 `true`。
+2. Actions → Deploy site → Run workflow，重新建置。改了變數不會自動生效。
 
 要關閉時改成 `false`，再重新建置一次。
 
-- 打開後，公開版會查詢台股的股價、本益比、月營收和 EPS，不會讀取 `history`，也不會顯示上市股票的三大法人、美股和投資組合。上櫃的三大法人只用開放資料。
-- 每位訪客用自己的 IP 計算每小時 300 次的額度。用完時改為顯示累積的資料，並說明原因。
-- 如果 FinMind 要求使用 Sponsor 的 token，不能直接打開：公開網頁裡的 token 任何人都看得到，要另外設計。
+- 公開版會查詢台股的股價、本益比、月營收和 EPS，不會讀取 `history`，也不會顯示上市股票的三大法人、美股和投資組合。上櫃的三大法人只用開放資料。
+- 公開版的股價沒有還原除權息和分割，長期走勢在分割日會跳空，例如 0050。
+- 首頁不查詢，每檔股票約 2 到 4 次。每位訪客用自己的 IP 計算每小時 300 次的額度。用完時改為顯示累積的資料，並說明原因。
+- 如果 FinMind 要求使用 Sponsor 的 token，要先關閉開關：公開網頁裡的 token 任何人都看得到，要另外設計。
 - 在本機檢查打開後的樣子：設定環境變數 `VITE_PUBLIC_FINMIND=true` 再執行 `npm run build` 和 `npm run preview`。
 
 ## 累積資料的方式
@@ -239,7 +241,7 @@ FinMind 回信同意後，打開開關的步驟：
 - 上櫃的資料放在 `data/tpex`，和上市分開，日期和筆數才能各自檢查。
 - 每個交易日約增加 170 KB，一年約 42 MB。
 - 資料檔都是一筆一行，方便閱讀和比對，查詢次數和投資組合備份除外。`data` 分支的表格由 `store.ts` 的 `serialize` 產生，其他檔案用 `toText`。
-- `npm run build` 建置的是公開版，沒有上市股票的三大法人，預設也不會查詢 FinMind。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
+- `npm run build` 建置的是公開版，沒有上市股票的三大法人。在本機建置時預設不會查詢 FinMind，GitHub 上由 `PUBLIC_FINMIND` 決定。`npm run dev` 和 `start.cmd` 是本機版。由 `src/lib/source.ts` 控制。
 
 ## 本機的歷史資料
 

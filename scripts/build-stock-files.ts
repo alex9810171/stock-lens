@@ -8,7 +8,7 @@ import { growthRate } from '../src/lib/fundamentals.ts'
 import type { QuotesFile, ScreenerFile, UpcomingDividend } from '../src/lib/siteFiles.ts'
 import { storedPrices, type StockFile } from '../src/lib/stockFile.ts'
 import { buildMarketFile, readSnapshot } from './market-file.ts'
-import { listPeriods, readTable, writeSafely } from './store.ts'
+import { listPeriods, readTable, toText, writeSafely } from './store.ts'
 
 const DATASETS = ['prices', 'valuations', 'revenue', 'eps', 'institutional'] as const
 
@@ -58,7 +58,7 @@ export async function buildStockFiles(
   await mkdir(output, { recursive: true })
   await Promise.all(
     [...stocks].map(([code, stock]) =>
-      writeSafely(join(output, `${code}.json`), JSON.stringify(stock)),
+      writeSafely(join(output, `${code}.json`), toText(stock)),
     ),
   )
   for (const name of await readdir(output)) {
@@ -157,9 +157,9 @@ export async function buildSiteData(): Promise<void> {
     [DATA_FOLDERS, DATA_FOLDERS.map(tpexFolder)].map((roots) => findFirstDayFlat(roots, market.upcoming)),
   )
   const quotes = buildQuotes(stocks, new Set(flat.flat()))
-  await writeSafely(join(output, 'quotes.json'), JSON.stringify(quotes))
-  await writeSafely(join(output, 'screener.json'), JSON.stringify(buildScreener(stocks)))
-  await writeSafely(join(output, 'market.json'), JSON.stringify(market))
+  await writeSafely(join(output, 'quotes.json'), toText(quotes))
+  await writeSafely(join(output, 'screener.json'), toText(buildScreener(stocks)))
+  await writeSafely(join(output, 'market.json'), toText(market))
   console.log(`已產生 ${stocks.size} 檔股票的資料`)
 }
 

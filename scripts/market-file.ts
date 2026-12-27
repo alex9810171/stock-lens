@@ -7,7 +7,7 @@ import type {
   SectorChange,
   UpcomingDividend,
 } from '../src/lib/siteFiles.ts'
-import { listPeriods, readTable, writeSafely, type IndexDataset } from './store.ts'
+import { listPeriods, readTable, toText, writeSafely, type IndexDataset } from './store.ts'
 
 export interface Snapshot {
   sectors?: { date: string; rows: SectorChange[] }
@@ -28,7 +28,7 @@ async function readOne(root: string): Promise<Snapshot> {
 
 export async function saveSnapshot(root: string, changes: Snapshot): Promise<void> {
   const saved = { ...(await readOne(root)), ...changes }
-  await writeSafely(fileOf(root), `${JSON.stringify(saved, null, 1)}\n`)
+  await writeSafely(fileOf(root), toText(saved))
 }
 
 const newest = <T>(items: (T | undefined)[], dateOf: (item: T) => string): T | undefined =>

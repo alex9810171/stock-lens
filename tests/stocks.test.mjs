@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseStockList, toIsoDate } from '../scripts/parse-twse.ts'
+import { toText } from '../scripts/store.ts'
 import { searchStocks } from '../src/lib/stocks.ts'
 
 const stocks = [
@@ -45,4 +46,32 @@ test('證交所清單依代號排序，空資料視為錯誤', () => {
     ],
   })
   assert.throws(() => parseStockList([]))
+})
+
+test('資料檔一筆一行，內容和 JSON.stringify 相同', () => {
+  const list = { date: '2026-12-23', twse: [['1101', '台泥', '01'], ['0050', '元大台灣50']], tpex: [] }
+  assert.deepEqual(toText(list).split('\n'), [
+    '{',
+    '"date":"2026-12-23",',
+    '"twse":[',
+    '["1101","台泥","01"],',
+    '["0050","元大台灣50"]',
+    '],',
+    '"tpex":[]',
+    '}',
+    '',
+  ])
+  assert.equal(toText({ 1101: ['a', 1], 2330: ['b', null] }), '{\n"1101":["a",1],\n"2330":["b",null]\n}\n')
+
+  const values = [
+    list,
+    {},
+    [],
+    { sent: [1, 2], blockedUntil: 0 },
+    { a: undefined, b: { c: [{ d: [1, { e: '換行\n和"引號"' }] }, undefined, null] } },
+    { rows: [[1, undefined, NaN]], 'key "x"': { y: {} } },
+  ]
+  for (const value of values) {
+    assert.equal(JSON.stringify(JSON.parse(toText(value))), JSON.stringify(value))
+  }
 })

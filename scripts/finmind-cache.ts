@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MARKET_INDEXES, SECTOR_CODES } from '../src/lib/marketIndexes.ts'
 import type { Usage } from './finmind-usage.ts'
-import { writeSafely } from './store.ts'
+import { toText, writeSafely } from './store.ts'
 
 const API = 'https://api.finmindtrade.com/api/v4/data'
 const MINUTE = 60_000
@@ -186,7 +186,7 @@ export function createFinmindCache({ folder, usage, fetch = globalThis.fetch, no
       const rows = covers ? await update(dataset, id, cached) : await query(dataset, id, start)
       await mkdir(join(folder, dataset), { recursive: true })
       const saved: CacheFile = { start, checkedAt: now(), rows }
-      await writeSafely(file, JSON.stringify(saved))
+      await writeSafely(file, toText(saved))
       return { rows: inRange(rows) }
     } catch (error) {
       if (!cached) throw error

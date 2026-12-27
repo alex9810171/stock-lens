@@ -56,7 +56,7 @@ export function createUsage(folder: string, name: string, now: () => number = Da
 
   function write(record: UsageRecord) {
     mkdirSync(folder, { recursive: true })
-    writeFileSync(own, JSON.stringify(record))
+    writeFileSync(own, `${JSON.stringify(record, null, 1)}\n`)
   }
 
   const recent = () =>

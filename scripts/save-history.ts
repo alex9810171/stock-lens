@@ -34,7 +34,7 @@ import { toDailyPrices, type PriceRecord } from '../src/lib/prices.ts'
 import type { StockFile } from '../src/lib/stockFile.ts'
 import { collectStocks, DATA_FOLDERS, tpexFolder } from './build-stock-files.ts'
 import { createUsage, USAGE_FOLDER, type Usage } from './finmind-usage.ts'
-import { writeSafely } from './store.ts'
+import { toText, writeSafely } from './store.ts'
 
 const START = '1990-01-01'
 const MINUTE = 60_000
@@ -277,7 +277,7 @@ async function main() {
     const history = old
       ? await fillHistory(code, stock, old, request)
       : await downloadHistory(code, stock, request)
-    if (history) await writeSafely(file, JSON.stringify(history))
+    if (history) await writeSafely(file, toText(history))
     const result = !history
       ? 'FinMind 沒有股價資料，略過'
       : old

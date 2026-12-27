@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { daysBefore, todayInTaipei } from '../src/lib/dates.ts'
 import type { EtfDetails, EtfFees, EtfHolding, EtfNav, EtfTable } from '../src/lib/etfFacts.ts'
 import { ServiceError } from './finmind-cache.ts'
-import { writeSafely } from './store.ts'
+import { toText, writeSafely } from './store.ts'
 
 const SITCA = 'https://www.sitca.org.tw/ROC/Industry'
 const FUND_LIST = 'https://openapi.twse.com.tw/v1/opendata/t187ap47_L'
@@ -175,7 +175,7 @@ export function createEtfFacts({
       if (newer && now() - newer.checkedAt < hours * HOUR) return newer.data
       const data = await load()
       await mkdir(folder, { recursive: true })
-      await writeSafely(file, JSON.stringify({ checkedAt: now(), data }))
+      await writeSafely(file, toText({ checkedAt: now(), data }))
       return data
     })
     queue = task.catch(() => null)

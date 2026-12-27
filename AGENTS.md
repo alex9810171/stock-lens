@@ -170,7 +170,7 @@ repo 變數 `DEPLOY_PAGES` 不是 `true` 時，整個流程會略過，Actions �
 - `TaiwanStockFinancialStatements` 的 EPS 是單季數值，第四季由全年推算。有些公司上市前只公布半年報（例如邁科 6831），標示為第二季或第四季的數值其實是半年合計，程式會排除。
 - `TaiwanStockInstitutionalInvestorsBuySell` 的單位是股。冷門股只有部分日期有資料，所以期間合計用日曆天計算，不用資料筆數。
 - ETF 沒有本益比、月營收和 EPS。
-- 搜尋用的台股清單存在 `public/data/stocks.json`，來自證交所和櫃買中心的每日行情和公司基本資料，也包含 ETF。有新上市或改名時執行 `npm run update-stocks`。
+- 搜尋用的台股清單存在 `public/data/stocks.json`，來自證交所和櫃買中心的每日行情和公司基本資料，也包含 ETF，一檔一行。有新上市或改名時執行 `npm run update-stocks`。
 
 ## 資料授權
 

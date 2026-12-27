@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import type { StockCells, StockListFile } from '../src/lib/siteFiles.ts'
 import { isListed } from './parse-tpex.ts'
 import { parseIndustries, parseStockList, type SourceRow } from './parse-twse.ts'
+import { toText } from './store.ts'
 
 const TWSE = 'https://openapi.twse.com.tw/v1'
 const TPEX = 'https://www.tpex.org.tw/openapi/v1'
@@ -40,5 +41,5 @@ const list: StockListFile = {
 }
 
 await mkdir(new URL('.', OUTPUT), { recursive: true })
-await writeFile(OUTPUT, `${JSON.stringify(list)}\n`)
+await writeFile(OUTPUT, toText(list))
 console.log(`已更新上市 ${list.twse.length} 檔、上櫃 ${list.tpex.length} 檔，資料日期 ${list.date}`)

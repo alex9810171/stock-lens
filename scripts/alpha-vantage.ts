@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ServiceError } from './finmind-cache.ts'
-import { writeSafely } from './store.ts'
+import { toText, writeSafely } from './store.ts'
 
 const API = 'https://www.alphavantage.co/query'
 const DAY = 24 * 3_600_000
@@ -78,7 +78,7 @@ export function createUsData({
     if (pause > 0) await wait(pause)
     await mkdir(folder, { recursive: true })
     const sent = [...usage.sent, now()]
-    await writeSafely(usageFile, JSON.stringify({ ...usage, sent }))
+    await writeSafely(usageFile, `${JSON.stringify({ ...usage, sent }, null, 1)}\n`)
 
     const params = new URLSearchParams({ function: name, symbol, apikey })
     const response = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(30_000) }).catch(() => null)
@@ -91,7 +91,7 @@ export function createUsData({
       throw new ServiceError(401, 'Alpha Vantage 的 key 不正確，請檢查 .env 的 ALPHA_VANTAGE_KEY。')
     }
     if (/per day|rate limit/i.test(message)) {
-      await writeSafely(usageFile, JSON.stringify({ sent, blockedUntil: now() + DAY / 8 }))
+      await writeSafely(usageFile, `${JSON.stringify({ sent, blockedUntil: now() + DAY / 8 }, null, 1)}\n`)
       throw new ServiceError(429, '美股資料今天的查詢次數用完了，明天會恢復。')
     }
     throw new ServiceError(502, 'Alpha Vantage 沒有提供這項資料。')
@@ -111,7 +111,7 @@ export function createUsData({
       if (newer && now() - newer.checkedAt < days * DAY) return { data: newer.data }
       const data = await query(name, symbol.replace('.', '-'))
       await mkdir(join(folder, name), { recursive: true })
-      await writeSafely(file, JSON.stringify({ checkedAt: now(), data }))
+      await writeSafely(file, toText({ checkedAt: now(), data }))
       return { data }
     })
     queue = task.catch(() => null)

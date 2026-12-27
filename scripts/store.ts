@@ -21,6 +21,19 @@ const fileOf = (root: string, dataset: Dataset, period: string) =>
 const serialize = ({ period, rows }: Table<Cells>) =>
   `{"period":${JSON.stringify(period)},"rows":[\n${rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}\n`
 
+const isNested = (value: unknown) => typeof value === 'object' && value !== null
+
+function toLines(value: unknown): string {
+  if (!isNested(value) || !Object.values(value as object).some(isNested)) return JSON.stringify(value)
+  if (Array.isArray(value)) {
+    return `[\n${value.map((item) => JSON.stringify(item) ?? 'null').join(',\n')}\n]`
+  }
+  const entries = Object.entries(value as object).filter(([, item]) => item !== undefined)
+  return `{\n${entries.map(([key, item]) => `${JSON.stringify(key)}:${toLines(item)}`).join(',\n')}\n}`
+}
+/** 其他資料檔的格式：內容和 JSON.stringify 相同，但是一檔股票或一天的資料一行 */
+export const toText = (value: object) => `${toLines(value)}\n`
+
 export async function listPeriods(root: string, dataset: Dataset): Promise<string[]> {
   const names = await readdir(join(root, dataset), { recursive: true }).catch(() => [])
   return names

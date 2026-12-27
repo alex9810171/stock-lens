@@ -1,9 +1,9 @@
 // 所有股票的名稱和市場，搜尋、側欄和標題共用。
-// 台股清單是專案裡的檔案；美股清單只有本機版有，等用到時才載入。
+// 台股清單是專案裡的檔案；美股清單向 FinMind 查詢，等用到時才載入。
 import { useEffect, useSyncExternalStore } from 'react'
 import { loadUsModule } from './localOnly.ts'
 import { isUsCode } from './markets.ts'
-import { IS_LOCAL } from './source.ts'
+import { IS_LOCAL, USES_FINMIND } from './source.ts'
 import type { StockListFile } from './siteFiles.ts'
 import { toStocks, unknownStock, type Stock } from './stocks.ts'
 import { US_ETFS } from './usEtfs.ts'
@@ -26,7 +26,7 @@ const US_NAMES: [string, string][] = [
   ['GOOGL', 'Alphabet'],
   ['TSM', '台積電 ADR'],
 ]
-const BUILT_IN_US: Stock[] = IS_LOCAL
+const BUILT_IN_US: Stock[] = USES_FINMIND
   ? [
       ...US_NAMES.map(([code, name]): Stock => ({ code, name, market: 'us', kind: 'stock' })),
       ...US_ETFS.map(([code, name]): Stock => ({ code, name, market: 'us', kind: 'etf' })),
@@ -66,14 +66,17 @@ function loadTw() {
 
 /** 載入全部美股的名稱。同一次瀏覽只查詢一次，失敗時下次用到再試 */
 export function loadUs() {
-  if (!IS_LOCAL || directory.usStatus === 'loading' || directory.usStatus === 'ready') return
+  if (!USES_FINMIND || directory.usStatus === 'loading' || directory.usStatus === 'ready') return
   update({ usStatus: 'loading' })
   loadUsModule()
     .then(({ fetchUsStocks }) => fetchUsStocks())
     .then((stocks) => {
       // 內建的簡短名稱比較好讀，優先使用
       const known = new Map(BUILT_IN_US.map((stock) => [stock.code, stock]))
-      const us = stocks.map((stock) => ({ ...stock, ...known.get(stock.code) }))
+      const us = stocks
+        // 公開版不提供指數，見 route.ts
+        .filter(({ code }) => IS_LOCAL || !code.startsWith('^'))
+        .map((stock) => ({ ...stock, ...known.get(stock.code) }))
       update({ us, usStatus: 'ready' })
     })
     .catch(() => update({ usStatus: 'error' }))

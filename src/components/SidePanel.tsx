@@ -3,7 +3,7 @@ import type { Directory } from '../lib/directory.ts'
 import { EtfPanel, PortfolioPanel } from '../lib/localPages.tsx'
 import type { Mode } from '../lib/route.ts'
 import { routeTo } from '../lib/route.ts'
-import { IS_LOCAL } from '../lib/source.ts'
+import { IS_LOCAL, USES_FINMIND } from '../lib/source.ts'
 import { useStore } from '../lib/storage.ts'
 import { activeList, watchlists } from '../lib/watchlists.ts'
 import { About } from './About.tsx'
@@ -12,8 +12,8 @@ import { WatchlistPanel } from './WatchlistPanel.tsx'
 const MODES: { id: Exclude<Mode, 'home'>; label: string }[] = [
   { id: 'tw', label: '台股' },
   { id: 'us', label: '美股' },
-  { id: 'etf', label: 'ETF 表現' },
-  { id: 'portfolio', label: '投資組合' },
+  { id: 'etf', label: IS_LOCAL ? 'ETF 表現' : 'ETF 比較' },
+  ...(IS_LOCAL ? [{ id: 'portfolio' as const, label: '投資組合' }] : []),
 ]
 
 interface Props {
@@ -23,7 +23,7 @@ interface Props {
   directory: Directory
 }
 
-/** 左側：選擇標的。上方四個按鈕，下方是對應的清單 */
+/** 左側：選擇標的。上方是切換市場的按鈕，下方是對應的清單 */
 export function SidePanel({ mode, code, directory }: Props) {
   const lists = useStore(watchlists)
   // 台股和美股按鈕會打開清單的第一檔，已經在看的市場則維持不變
@@ -35,8 +35,8 @@ export function SidePanel({ mode, code, directory }: Props) {
 
   return (
     <div className="side">
-      {IS_LOCAL && (
-        <nav className="modes" aria-label="選擇市場">
+      {USES_FINMIND && (
+        <nav className={IS_LOCAL ? 'modes' : 'modes three'} aria-label="選擇市場">
           {MODES.map(({ id, label }) => (
             <a key={id} href={hrefOf(id)} aria-current={id === mode ? 'page' : undefined}>
               {label}

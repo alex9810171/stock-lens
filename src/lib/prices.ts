@@ -16,6 +16,8 @@ export interface DailyPrice {
   adjClose?: number
   /** 只還原分割的收盤價。台股才有，美股的收盤價來源已經調整過 */
   splitClose?: number
+  /** 開高低收、漲跌和成交量都已經換算成分割後的單位，見 dividends.ts 的 toSplitAdjusted */
+  isConverted?: boolean
   /** 興櫃期間，沒有開盤價。open 填入收盤價，只是為了畫圖，不能當成開盤價顯示 */
   isEmerging?: boolean
 }
@@ -109,11 +111,8 @@ export const toAdjusted = (prices: DailyPrice[]): DailyPrice[] =>
     }
   })
 
-/** 開高低收都已經換算成分割後的單位，但沒有還原除權息。見 dividends.ts 的 toSplitAdjusted */
-export const isSplitAdjusted = (prices: DailyPrice[]) => {
-  const latest = prices.at(-1)
-  return latest?.splitClose !== undefined && latest.adjClose === undefined
-}
+/** 股價已經換算成分割後的單位，沒有還原除權息。公開版才會換算 */
+export const isSplitAdjusted = (prices: DailyPrice[]) => prices.at(-1)?.isConverted === true
 
 /** 近 1 年盤中最高和最低的那兩天 */
 export function yearRange(prices: DailyPrice[]) {

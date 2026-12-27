@@ -48,7 +48,7 @@ export function About({ directory }: { directory: Directory }) {
         </p>
         {USES_FINMIND && (
           <p>
-            {IS_LOCAL ? '歷史數據、三大法人和美股' : '歷史數據'}：
+            {IS_LOCAL ? '歷史數據、三大法人和美股' : '歷史股價和財務數據、股利、財報、融資融券和美股'}：
             <a href="https://finmindtrade.com/">FinMind</a>
             {IS_LOCAL && '（僅供本機使用）'}
           </p>

@@ -2,7 +2,7 @@ import { RANKINGS, type RankingId } from './marketFile.ts'
 import { MARKET_INDEXES, type IndexId } from './marketIndexes.ts'
 import { isUsCode } from './markets.ts'
 import { services } from './services.ts'
-import { IS_LOCAL } from './source.ts'
+import { EDITION, type Edition } from './source.ts'
 import type { Stock } from './stocks.ts'
 
 /** 個股頁上方的分頁，也是網址 # 後面的第二段，例如 #2330/revenue */
@@ -23,8 +23,10 @@ export type ViewId = (typeof ALL_VIEWS)[number]['id']
 
 /** 只有一般公司才有的項目，ETF 沒有 */
 const COMPANY_VIEWS: ViewId[] = ['valuation', 'revenue', 'eps', 'financials']
-/** 需要 FinMind 的歷史資料，公開版不提供 */
-const LOCAL_VIEWS: ViewId[] = ['margin', 'dividends', 'financials', 'profile', 'compare']
+/** 需要向 FinMind 查詢，公開版要打開開關才有 */
+const FINMIND_VIEWS: ViewId[] = ['margin', 'dividends', 'financials']
+/** 只有本機版才有 */
+const LOCAL_VIEWS: ViewId[] = ['profile', 'compare']
 /** 美股一定有資料的項目 */
 const US_VIEWS: ViewId[] = ['overview', 'dividends', 'compare']
 /** 設定 Alpha Vantage 的 key 後才有的項目 */
@@ -32,16 +34,18 @@ const US_COMPANY_VIEWS: ViewId[] = ['valuation', 'eps', 'financials']
 
 /**
  * 這檔股票有哪些分頁。
- * 上市股票的三大法人沒有開放資料，公開的網站不提供，上櫃股票則有。
+ * 上市股票的三大法人沒有開放資料，公開的網站不提供，上櫃股票則有。公開版的美股只有股價。
  */
 export const viewsFor = (
   stock: Pick<Stock, 'market' | 'kind'> & { code?: string },
-  isLocal = IS_LOCAL,
+  edition: Edition = EDITION,
   hasUsData = services.get().usData,
 ) =>
   ALL_VIEWS.filter(({ id }) => {
-    if (LOCAL_VIEWS.includes(id) && !isLocal) return false
+    if (LOCAL_VIEWS.includes(id) && edition !== 'local') return false
+    if (FINMIND_VIEWS.includes(id) && edition === 'public') return false
     if (stock.market === 'us') {
+      if (edition !== 'local') return id === 'overview'
       // ^GSPC 這類指數沒有公司資料
       if (US_VIEWS.includes(id)) return true
       if (!hasUsData || stock.code?.startsWith('^')) return false
@@ -49,7 +53,7 @@ export const viewsFor = (
     }
     if (id === 'profile') return stock.kind === 'etf'
     if (COMPANY_VIEWS.includes(id)) return stock.kind === 'stock'
-    return id !== 'institutional' || isLocal || stock.market === 'tpex'
+    return id !== 'institutional' || edition === 'local' || stock.market === 'tpex'
   })
 
 export type Route =
@@ -98,11 +102,11 @@ function decode(text: string): string {
 }
 
 /** 首頁各區塊的詳細內容。不認得的網址回到首頁或預設的選項 */
-function parseDetail(path: string, params: URLSearchParams, isLocal: boolean): Route | null {
+function parseDetail(path: string, params: URLSearchParams, edition: Edition): Route | null {
   const [, page, second = ''] = path.split('/')
   if (page === 'index') {
     const index = MARKET_INDEXES.find(({ id }) => id === second)
-    return index && (isLocal || index.market) ? { page, id: index.id } : null
+    return index && (edition === 'local' || index.market) ? { page, id: index.id } : null
   }
   if (page === 'ranking') {
     const market = params.get('market')
@@ -114,7 +118,7 @@ function parseDetail(path: string, params: URLSearchParams, isLocal: boolean): R
   }
   if (page === 'sectors') return { page, name: decode(second) || null }
   if (page === 'upcoming') return { page }
-  if (page === 'watchlist') return { page, market: isLocal && second === 'us' ? 'us' : 'tw' }
+  if (page === 'watchlist') return { page, market: edition !== 'public' && second === 'us' ? 'us' : 'tw' }
   return null
 }
 
@@ -123,29 +127,35 @@ export const routeToRanking = (id: RankingId, market: RankingMarket = 'all') =>
 
 export const routeToSector = (name: string) => `#/sectors/${encodeURIComponent(name)}`
 
-/** 沒有代號時是首頁，不認得的分頁會回到走勢圖。美股、ETF 表現和投資組合只在本機版提供 */
-export function parseRoute(hash: string, isLocal = IS_LOCAL): Route {
+/** 公開版要打開開關才有美股，而且只有股票和 ETF。指數只在本機版提供 */
+const canShowUs = (code: string, edition: Edition) =>
+  edition === 'local' || (edition === 'open' && !code.startsWith('^'))
+
+/** 沒有代號時是首頁，不認得的分頁會回到走勢圖。這個版本沒有的畫面也回到首頁 */
+export function parseRoute(hash: string, edition: Edition = EDITION): Route {
+  const isLocal = edition === 'local'
   const [path = '', query = ''] = hash.replace(/^#/, '').split('?')
   if (path === '/screener') return { page: 'screener' }
-  if (isLocal && path === '/etf') return { page: 'etf' }
+  if (edition !== 'public' && path === '/etf') return { page: 'etf' }
   if (isLocal && path === '/portfolio') return { page: 'portfolio' }
   if (isLocal && path === '/recurring') return { page: 'recurring' }
   if (isLocal && path === '/dividends') return { page: 'dividends' }
 
   const params = new URLSearchParams(query)
-  const detail = path.startsWith('/') ? parseDetail(path, params, isLocal) : null
+  const detail = path.startsWith('/') ? parseDetail(path, params, edition) : null
   if (detail) return detail
 
   const [first = '', name] = path.split('/')
   const code = decode(first).toUpperCase()
-  if (!code || path.startsWith('/') || (!isLocal && isUsCode(code))) return { page: 'home' }
+  if (!code || path.startsWith('/') || (isUsCode(code) && !canShowUs(code, edition))) return { page: 'home' }
   const view = ALL_VIEWS.find(({ id }) => id === name)?.id ?? 'overview'
   const from = params.get('from')
+  const hasOrigin = (from === 'etf' && edition !== 'public') || (from === 'portfolio' && isLocal)
   return {
     page: 'stock',
     code,
     view,
-    ...(isLocal && (from === 'etf' || from === 'portfolio') && { from }),
+    ...(hasOrigin && { from }),
   }
 }
 

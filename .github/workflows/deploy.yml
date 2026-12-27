@@ -48,8 +48,8 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # repo 變數 PUBLIC_FINMIND 是 true 時，訪客的瀏覽器才會向 FinMind 查詢歷史資料。
-          # 預設關閉，要先得到 FinMind 同意，說明在 AGENTS.md
+          # repo 變數 PUBLIC_FINMIND 是 true 時，訪客的瀏覽器才會向 FinMind 查詢歷史資料和美股。
+          # 沒有設定時關閉，說明在 AGENTS.md
           VITE_PUBLIC_FINMIND: ${{ vars.PUBLIC_FINMIND }}
 
       - uses: actions/upload-pages-artifact@v5

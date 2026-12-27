@@ -1,4 +1,4 @@
-// FinMind 的美股資料。只在本機版使用，公開版不能顯示。
+// FinMind 的美股資料。本機版，以及打開 FinMind 開關的公開版才會載入。
 import { daysBefore } from './dates.ts'
 import { usIndustryName } from './industries.ts'
 import { fetchRows, type RequestRows } from './finmind.ts'

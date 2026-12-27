@@ -13,7 +13,7 @@ import {
   loadValuations,
 } from './market.ts'
 import type { DailyPrice } from './prices.ts'
-import { IS_LOCAL } from './source.ts'
+import { USES_FINMIND } from './source.ts'
 import { viewsFor, type ViewId } from './route.ts'
 import type { Stock } from './stocks.ts'
 import { useStockData, type StockSource } from './useStockData.ts'
@@ -34,11 +34,11 @@ export function useStock(stock: Stock, view: ViewId) {
   // 美股的股價已經附上還原價。台股要用除權息和分割紀錄計算，載入失敗時仍然顯示原價
   const isTw = stock.market !== 'us'
   const rawPrices = useStockData(loadPrices, code, HISTORY_MONTHS.prices, true)
-  const dividends = useStockData(loadDividends, code, HISTORY_MONTHS.prices, true, IS_LOCAL)
-  const splits = useStockData(loadSplits, code, HISTORY_MONTHS.prices, true, IS_LOCAL && isTw)
+  const dividends = useStockData(loadDividends, code, HISTORY_MONTHS.prices, true, USES_FINMIND)
+  const splits = useStockData(loadSplits, code, HISTORY_MONTHS.prices, true, USES_FINMIND && isTw)
   const prices = useMemo((): StockSource<DailyPrice[]> => {
     const { state } = rawPrices
-    if (!IS_LOCAL || !isTw || state.status !== 'ready') return rawPrices
+    if (!USES_FINMIND || !isTw || state.status !== 'ready') return rawPrices
     if (dividends.state.status !== 'ready' || splits.state.status !== 'ready') return rawPrices
     const data = withAdjustedCloses(state.data, dividends.state.data, splits.state.data)
     return { ...rawPrices, state: { ...state, data } }

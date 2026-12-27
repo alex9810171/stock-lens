@@ -7,7 +7,7 @@ import { PERIODS, periodStart, returnSince } from '../lib/performance.ts'
 import { yearRange } from '../lib/prices.ts'
 import { useQuotes, type Quote } from '../lib/quotes.ts'
 import { FIELDS, type FieldId } from '../lib/screener.ts'
-import { IS_LOCAL } from '../lib/source.ts'
+import { USES_FINMIND } from '../lib/source.ts'
 import { useStore } from '../lib/storage.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useSeries } from '../lib/useSeries.ts'
@@ -68,7 +68,7 @@ export function WatchlistPage({ market, directory }: Props) {
       <div className="view">
         <div className="window">
           <div className="window-head">
-            {IS_LOCAL && (
+            {USES_FINMIND && (
               <ChoiceButtons
                 label="市場"
                 options={MARKETS}

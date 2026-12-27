@@ -4,8 +4,9 @@ import { dividendsBetween, type DividendRecord } from '../lib/dividends.ts'
 import { formatAxisNumber, formatPercent, formatPrice } from '../lib/format.ts'
 import { unitOf } from '../lib/markets.ts'
 import { inCurrentShares, trailingYield } from '../lib/performance.ts'
-import type { DailyPrice } from '../lib/prices.ts'
+import { isSplitAdjusted, type DailyPrice } from '../lib/prices.ts'
 import { useServices } from '../lib/services.ts'
+import { IS_LOCAL } from '../lib/source.ts'
 import type { Stock } from '../lib/stocks.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import type { StockSource } from '../lib/useStockData.ts'
@@ -28,7 +29,7 @@ export const DividendSection = (props: Props) => {
   const { stock } = props
   return (
     <>
-      {stock.market === 'us' && usData && !stock.code.startsWith('^') && <NextDividend code={stock.code} />}
+      {IS_LOCAL && stock.market === 'us' && usData && !stock.code.startsWith('^') && <NextDividend code={stock.code} />}
       <History {...props} />
     </>
   )
@@ -171,7 +172,9 @@ function Details({ stock, records, prices }: {
       note={
         isUs
           ? '除息日和金額由收盤價和還原價推算，是近似值，每股 0.02 美元以下的配息可能沒有列出。只列最近 10 年，金額已依股票分割換算，沒有扣稅。'
-          : '日期是除權息交易日。除權的金額是配股換算的價值，不算進每年合計。同一天除權又除息（權息）時來源只有合計，所以會包含配股的價值。股票分割前的股利已換算成現在的股數。'
+          : `日期是除權息交易日。除權的金額是配股換算的價值，不算進每年合計。同一天除權又除息（權息）時來源只有合計，所以會包含配股的價值。股票分割前的股利${
+              isSplitAdjusted(prices) ? '和表格裡的價格，都' : ''
+            }已換算成現在的股數。`
       }
     />
   )

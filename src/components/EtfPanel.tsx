@@ -40,10 +40,11 @@ export function EtfPanel({ directory }: { directory: Directory }) {
         <span>最多 {MAX_ETFS} 檔</span>
       </div>
       <div className="side-list" role="group" aria-label="要比較的 ETF">
-        {shown.map(({ code, name }) => {
+        {shown.map(({ code, name, quote }) => {
             const slot = slots.indexOf(code)
-            const latest = data.get(code)?.prices.at(-1)
-            const percent = latest ? changePercent(latest) : null
+            const loaded = data.get(code)?.prices.at(-1)
+            const latest = loaded ? { close: loaded.close, percent: changePercent(loaded) } : quote
+            const percent = latest?.percent ?? null
             return (
               <button
                 key={code}

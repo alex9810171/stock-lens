@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { loadUs, type Directory } from '../lib/directory.ts'
-import { IS_LOCAL } from '../lib/source.ts'
+import { IS_LOCAL, USES_FINMIND } from '../lib/source.ts'
 import { marketLabel, searchStocks, type Stock } from '../lib/stocks.ts'
 import { Icon } from './Icon.tsx'
 
@@ -11,11 +11,11 @@ interface Props {
   placeholder?: string
 }
 
-const PLACEHOLDER = IS_LOCAL
+const PLACEHOLDER = USES_FINMIND
   ? '搜尋台股、美股或 ETF，例如 2330、AAPL'
   : '搜尋股票代號或名稱，例如 2330'
 
-/** 同時搜尋上市、上櫃和美股。美股清單比較大，點進搜尋框才載入 */
+/** 同時搜尋上市、上櫃和美股。美股清單比較大，公開版等輸入英文字母才下載 */
 export function StockSearch({
   directory,
   onSelect,
@@ -73,10 +73,11 @@ export function StockSearch({
           setQuery(event.target.value)
           setActive(0)
           setOpen(true)
+          if (/[a-z]/i.test(event.target.value)) loadUs()
         }}
         onFocus={() => {
           setOpen(true)
-          loadUs()
+          if (IS_LOCAL) loadUs()
         }}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
@@ -106,7 +107,7 @@ export function StockSearch({
           {usStatus === 'loading'
             ? '正在載入美股清單…'
             : `找不到「${query.trim()}」。${
-                IS_LOCAL ? '' : '這裡只有上市和上櫃股票。'
+                USES_FINMIND ? '' : '這裡只有上市和上櫃股票。'
               }${usStatus === 'error' ? '美股清單載入失敗，目前只能找到常見的幾檔。' : ''}`}
         </p>
       )}

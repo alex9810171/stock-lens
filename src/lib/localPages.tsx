@@ -1,11 +1,14 @@
-// 只有本機版才有的畫面。條件要直接寫在 import 前面，建置公開版時才會整個移除。
+// 不是每個版本都有的畫面。條件要直接寫在 import 前面，建置時才會整個移除。
+// 有 VITE_PUBLIC_FINMIND 的，公開版打開 FinMind 的開關時也有，其他只有本機版才有。
 import { lazy } from 'react'
 
-export const EtfPage = import.meta.env.DEV
+export const EtfPage =
+  import.meta.env.DEV || import.meta.env.VITE_PUBLIC_FINMIND === 'true'
   ? lazy(() => import('../components/EtfPage.tsx').then((module) => ({ default: module.EtfPage })))
   : null
 
-export const EtfPanel = import.meta.env.DEV
+export const EtfPanel =
+  import.meta.env.DEV || import.meta.env.VITE_PUBLIC_FINMIND === 'true'
   ? lazy(() => import('../components/EtfPanel.tsx').then((module) => ({ default: module.EtfPanel })))
   : null
 
@@ -34,19 +37,22 @@ export const PortfolioPanel = import.meta.env.DEV
   : null
 
 // 個股頁中需要歷史資料的分頁
-export const MarginSection = import.meta.env.DEV
+export const MarginSection =
+  import.meta.env.DEV || import.meta.env.VITE_PUBLIC_FINMIND === 'true'
   ? lazy(() =>
       import('../components/MarginSection.tsx').then((module) => ({ default: module.MarginSection })),
     )
   : null
-export const DividendSection = import.meta.env.DEV
+export const DividendSection =
+  import.meta.env.DEV || import.meta.env.VITE_PUBLIC_FINMIND === 'true'
   ? lazy(() =>
       import('../components/DividendSection.tsx').then((module) => ({
         default: module.DividendSection,
       })),
     )
   : null
-export const FinancialSection = import.meta.env.DEV
+export const FinancialSection =
+  import.meta.env.DEV || import.meta.env.VITE_PUBLIC_FINMIND === 'true'
   ? lazy(() =>
       import('../components/FinancialSection.tsx').then((module) => ({
         default: module.FinancialSection,

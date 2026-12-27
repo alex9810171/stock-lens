@@ -7,12 +7,13 @@ import { StockPage } from './components/StockPage.tsx'
 import { StockSearch } from './components/StockSearch.tsx'
 import { ToastView } from './components/Toast.tsx'
 import { useDataProblem } from './lib/dataStatus.ts'
-import { stockOf, useDirectory } from './lib/directory.ts'
+import { stockOf, useDirectory, useUsNames } from './lib/directory.ts'
 import { DividendPage, EtfPage, PortfolioHome, RecurringPage } from './lib/localPages.tsx'
 import { isUsCode } from './lib/markets.ts'
 import { isDetail, modeOf, parseRoute, routeTo } from './lib/route.ts'
 import { loadServices } from './lib/services.ts'
 import { settings, updateSettings } from './lib/settings.ts'
+import { IS_LOCAL } from './lib/source.ts'
 import { useStore } from './lib/storage.ts'
 import { useTheme } from './lib/theme.ts'
 import { useStartAtTop } from './lib/useScroll.ts'
@@ -50,7 +51,9 @@ export function App() {
   const askButton = useRef<HTMLButtonElement>(null)
 
   const code = route.page === 'stock' ? route.code : null
-  const directory = useDirectory(code !== null && isUsCode(code))
+  // 公開版要從網路下載完整的美股清單，內建的名稱找不到時才載入
+  const directory = useDirectory(IS_LOCAL && code !== null && isUsCode(code))
+  useUsNames(code === null ? [] : [code], directory)
   const stock = code === null ? null : stockOf(directory, code)
   // 沒有可以問的內容時不顯示「問 AI」
   const canAsk = ['stock', 'etf', 'portfolio'].includes(route.page)

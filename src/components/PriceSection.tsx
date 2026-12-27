@@ -301,7 +301,8 @@ function noteOf({ market }: Stock, adjustedFrom: string | null, splitOnly: boole
   if (adjustedFrom) {
     return `${candle}目前是還原價，已把過去的配息和分割算進去，和當時的成交價不同。紀錄從 ${adjustedFrom} 起才完整，更早的不列出。`
   }
-  if (splitOnly) return `${candle}股價和成交量已換算成股票分割後的單位，除權息或減資時仍會跳空。`
+  if (splitOnly)
+    return `${candle}股價和成交量已換算成股票分割後的單位。除權息或減資時仍會跳空，可以在「指標」選「還原價」。`
   return market === 'us'
     ? `${candle}日期是美東時間。股價已依分割調整，配息沒有還原。`
     : `${candle}股價未還原，除權息或分割時會跳空。`

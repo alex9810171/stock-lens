@@ -12,8 +12,8 @@ export const HISTORY_MONTHS = {
   eps: 12 * 3 + 12 + 8,
   institutional: 3,
   margin: 6,
-  // 表格 8 季，多抓一年半才能計算近四季和平均權益
-  statements: 12 * 2 + 18 + 6,
+  // 表格 8 季，至少要多抓一年半才能計算近四季和平均權益。和 EPS 相同，損益表才能共用查詢結果
+  statements: 12 * 3 + 12 + 8,
 }
 
 /** 走勢圖可以選的範圍，單位是月 */

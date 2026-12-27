@@ -4,6 +4,7 @@ import {
   adjustedSince,
   inferUsDividends,
   toSplitAdjusted,
+  toSplitAdjustedDividends,
   unexplainedHalts,
   withAdjustedCloses,
 } from '../src/lib/dividends.ts'
@@ -63,11 +64,31 @@ test('只換算分割：開高低收、漲跌和成交量都改成現在的單�
   near(changePercent(before), changePercent(raw[0]))
   near(resumed.change, 1.2)
   assert.equal(resumed.adjusted, false)
-  assert.deepEqual({ ...latest, splitClose: undefined }, { ...raw[2], splitClose: undefined })
+  assert.deepEqual(latest, { ...raw[2], isConverted: true })
 
   assert.ok(isSplitAdjusted(toSplitAdjusted(raw, [])))
   assert.ok(!isSplitAdjusted(raw))
   assert.ok(!isSplitAdjusted(withAdjustedCloses(raw, dividends, splits)))
+})
+
+test('先換算分割再還原股利，結果和本機版直接計算相同', () => {
+  const converted = toSplitAdjusted(prices, splits)
+  const paid = toSplitAdjustedDividends(dividends, splits)
+  // 分割前每股配 5 元，換算成 1 股變 4 股之後是 1.25 元
+  assert.deepEqual(paid, [{ ...dividends[0], before: 25, after: 23.75, value: 1.25 }])
+  assert.deepEqual(inCurrentShares(paid, converted), inCurrentShares(dividends, withAdjustedCloses(prices, dividends, splits)))
+  // 分割之後的股利不變
+  assert.deepEqual(toSplitAdjustedDividends([{ ...dividends[0], date: '2026-06-01' }], splits)[0].value, 5)
+
+  const local = withAdjustedCloses(prices, dividends, splits)
+  const open = withAdjustedCloses(converted, paid, [])
+  assert.ok(isSplitAdjusted(open))
+  open.forEach((row, index) => {
+    near(row.adjClose, local[index].adjClose)
+    near(row.splitClose, local[index].splitClose)
+  })
+  near(returnSince(open, '2026-01-02', true), returnSince(local, '2026-01-02', true))
+  near(trailingYield(open, paid), trailingYield(local, dividends))
 })
 
 test('連續分割和反分割時，比例要相乘', () => {

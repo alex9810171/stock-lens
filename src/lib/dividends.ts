@@ -131,7 +131,7 @@ export function withAdjustedCloses(
 
 /**
  * 把分割前的股價、漲跌和成交量換算成現在的單位，沒有還原除權息。公開版使用，和美股的股價相同。
- * 恢復交易那天的漲跌，改成和分割後的參考價相比。有 splitClose 就代表已經換算過。
+ * 恢復交易那天的漲跌，改成和分割後的參考價相比。
  */
 export function toSplitAdjusted(prices: DailyPrice[], splits: SplitRecord[]): DailyPrice[] {
   const events = splits.filter(isValid).sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -146,20 +146,35 @@ export function toSplitAdjusted(prices: DailyPrice[], splits: SplitRecord[]): Da
       }
       const resumed = events[next]?.date === price.date ? events[next] : undefined
       const change = resumed ? price.close - resumed.after : price.change
-      const close = price.close * factor
       return {
         ...price,
         open: price.open * factor,
         high: price.high * factor,
         low: price.low * factor,
-        close,
+        close: price.close * factor,
         volume: Math.round(price.volume / factor),
         change: change === null ? null : change * factor,
         adjusted: price.adjusted && !resumed,
-        splitClose: close,
+        isConverted: true,
       }
     })
     .reverse()
+}
+
+/** 股利也換算成現在的單位，才能和 toSplitAdjusted 換算過的股價一起使用 */
+export function toSplitAdjustedDividends(
+  dividends: DividendRecord[],
+  splits: SplitRecord[],
+): DividendRecord[] {
+  const events = splits.filter(isValid)
+  return dividends.map((row) => {
+    const factor = events
+      .filter(({ date }) => date > row.date)
+      .reduce((product, { before, after }) => product * (after / before), 1)
+    return factor === 1
+      ? row
+      : { ...row, before: row.before * factor, after: row.after * factor, value: row.value * factor }
+  })
 }
 
 /** 美股價格 1 元以上只有小數 2 位，未滿 1 元有 6 位。這是四捨五入造成的最大誤差 */

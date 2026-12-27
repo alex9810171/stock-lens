@@ -694,6 +694,15 @@ main:focus {
   background: var(--accent-soft);
 }
 
+/* 公開版沒有投資組合，三個按鈕排成一列 */
+.modes.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.modes.three a {
+  padding-inline: 2px;
+}
+
 .modes a[aria-current] {
   font-weight: 700;
   color: var(--on-accent);

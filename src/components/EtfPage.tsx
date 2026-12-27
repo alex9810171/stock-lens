@@ -28,6 +28,7 @@ import { lotSizeOf, unitOf } from '../lib/markets.ts'
 import type { PeriodId } from '../lib/performance.ts'
 import { routeTo } from '../lib/route.ts'
 import { settings, updateSettings } from '../lib/settings.ts'
+import { IS_LOCAL } from '../lib/source.ts'
 import { useStore } from '../lib/storage.ts'
 import { useChartTheme } from '../lib/theme.ts'
 import { ETF_MONTHS, useEtfList } from '../lib/useEtfList.ts'
@@ -103,7 +104,7 @@ export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
     <>
       <main className="stage">
         <div className="quote">
-          <h1>ETF 近期表現</h1>
+          <h1>{IS_LOCAL ? 'ETF 近期表現' : 'ETF 比較'}</h1>
           <div className="actions">
             <ChoiceButtons
               label="圖表種類"
@@ -172,9 +173,14 @@ export function EtfPage({ directory, asking, onCloseAssistant }: PageProps) {
               {withDividends
                 ? '報酬含配息，假設在除息日用配息買回同一檔，不扣稅費。配息貢獻是含息報酬減去股價漲跌，單位是百分點。'
                 : '報酬只看股價。'}
-              報酬以各自的幣別計算，沒有換算匯率。折溢價和費用率來自投信投顧公會，只有台股
-              ETF 有。投資國外的有時差，不計算折溢價。費用率是去年全年實際扣除的。最大回落是近 1 年股價從高點跌到低點的幅度，有
-              * 的上市不到 1 年。美股配息由還原價推算，是近似值。台股 ETF 列出已經存檔、成交金額較大的 40 檔，其他的在左側勾選後也會列入。過去表現不代表未來。
+              報酬以各自的幣別計算，沒有換算匯率。
+              {IS_LOCAL &&
+                '折溢價和費用率來自投信投顧公會，只有台股 ETF 有。投資國外的有時差，不計算折溢價。費用率是去年全年實際扣除的。'}
+              最大回落是近 1 年股價從高點跌到低點的幅度，有 * 的上市不到 1 年。美股配息由還原價推算，是近似值。
+              {IS_LOCAL
+                ? '台股 ETF 列出已經存檔、成交金額較大的 40 檔，其他的在左側勾選後也會列入。'
+                : '表格只列出勾選的 ETF。'}
+              過去表現不代表未來。
             </p>
           </div>
         </div>
@@ -355,7 +361,10 @@ function Notes({ rows, period, label, withDividends }: TableProps) {
 const COLUMNS: PeriodId[] = ['1w', '1m', '3m', '1y']
 const COLUMN_LABELS: Record<string, string> = { '1w': '1 週', '1m': '1 個月', '3m': '3 個月', '1y': '1 年' }
 
-const loadEtfTable = () => requestLocalApi<EtfFactTable>('etf-table')
+/** 折溢價和費用率只有本機版才有 */
+const loadEtfTable = IS_LOCAL
+  ? () => requestLocalApi<EtfFactTable>('etf-table')
+  : (): Promise<EtfFactTable> => Promise.resolve({})
 
 /** 可以排序的表格，預設依目前期間的報酬由高到低 */
 function EtfTable({ rows, series, period, withDividends }: TableProps & { series: EtfSeries[] }) {
@@ -412,8 +421,7 @@ function EtfTable({ rows, series, period, withDividends }: TableProps & { series
         ...columns.map((id) => heading(id, COLUMN_LABELS[id] ?? '6 個月')),
         ...(withDividends ? [heading('gain', '配息貢獻')] : []),
         heading('yield', '殖利率'),
-        heading('premium', '折溢價'),
-        heading('fee', '費用率'),
+        ...(IS_LOCAL ? [heading('premium', '折溢價'), heading('fee', '費用率')] : []),
         heading('drawdown', '最大回落'),
       ]}
       rows={sorted.map((row) => {
@@ -428,8 +436,12 @@ function EtfTable({ rows, series, period, withDividends }: TableProps & { series
             ...columns.map((id) => growth(valueOf(row, id))),
             ...(withDividends ? [gain === null ? '—' : formatPrice(Math.max(gain, 0))] : []),
             row.dividendYield === null ? '—' : formatPercent(row.dividendYield),
-            growth(valueOf(row, 'premium')),
-            valueOf(row, 'fee') === null ? '—' : formatPercent(valueOf(row, 'fee')!),
+            ...(IS_LOCAL
+              ? [
+                  growth(valueOf(row, 'premium')),
+                  valueOf(row, 'fee') === null ? '—' : formatPercent(valueOf(row, 'fee')!),
+                ]
+              : []),
             <>
               {growth(row.drawdown)}
               {row.isYoung && ' *'}

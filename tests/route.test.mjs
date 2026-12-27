@@ -15,9 +15,9 @@ import {
   viewsFor,
 } from '../src/lib/route.ts'
 
-const local = (hash) => parseRoute(hash, true)
+const local = (hash) => parseRoute(hash, 'local')
 const stock = (code, view = 'overview') => ({ page: 'stock', code, view })
-const idsOf = (item, isLocal, hasUsData) => viewsFor(item, isLocal, hasUsData).map(({ id }) => id)
+const idsOf = (item, edition, hasUsData) => viewsFor(item, edition, hasUsData).map(({ id }) => id)
 const TWSE = { market: 'twse', kind: 'stock' }
 
 test('網址記錄股票代號和分頁，舊網址繼續可用', () => {
@@ -28,7 +28,7 @@ test('網址記錄股票代號和分頁，舊網址繼續可用', () => {
   assert.deepEqual(local('#00400a'), stock('00400A'))
   assert.deepEqual(local('#2317/unknown'), stock('2317'))
   assert.deepEqual(local('#brk.b'), stock('BRK.B'))
-  for (const { id } of viewsFor(TWSE, true)) {
+  for (const { id } of viewsFor(TWSE, 'local')) {
     assert.deepEqual(local(routeTo('2317', id)), stock('2317', id))
   }
 })
@@ -60,21 +60,21 @@ test('首頁各區塊的詳細內容有自己的網址，不認得的部分使�
 })
 
 test('公開版可以打開台股的詳細內容，美股指數和匯率不行', () => {
-  assert.deepEqual(parseRoute('#/index/tpex', false), { page: 'index', id: 'tpex' })
-  assert.deepEqual(parseRoute('#/index/sp500', false), { page: 'home' })
-  assert.deepEqual(parseRoute('#/index/usdtwd', false), { page: 'home' })
-  assert.deepEqual(parseRoute('#/watchlist/us', false), { page: 'watchlist', market: 'tw' })
+  assert.deepEqual(parseRoute('#/index/tpex', 'public'), { page: 'index', id: 'tpex' })
+  assert.deepEqual(parseRoute('#/index/sp500', 'public'), { page: 'home' })
+  assert.deepEqual(parseRoute('#/index/usdtwd', 'public'), { page: 'home' })
+  assert.deepEqual(parseRoute('#/watchlist/us', 'public'), { page: 'watchlist', market: 'tw' })
 })
 
-test('公開版的網址不能打開美股、ETF 表現和投資組合', () => {
+test('沒有打開 FinMind 的公開版，網址不能打開美股、ETF 比較和投資組合', () => {
   for (const hash of ['#AAPL', '#/etf', '#/portfolio', '#/recurring', '#/dividends']) {
-    assert.deepEqual(parseRoute(hash, false), { page: 'home' }, hash)
+    assert.deepEqual(parseRoute(hash, 'public'), { page: 'home' }, hash)
   }
-  assert.equal(parseRoute('#0050?from=portfolio', false).from, undefined)
+  assert.equal(parseRoute('#0050?from=portfolio', 'public').from, undefined)
 })
 
 test('每種股票只顯示有資料的分頁，上市三大法人只在本機版', () => {
-  assert.deepEqual(idsOf(TWSE, true), [
+  assert.deepEqual(idsOf(TWSE, 'local'), [
     'overview',
     'valuation',
     'revenue',
@@ -85,8 +85,8 @@ test('每種股票只顯示有資料的分頁，上市三大法人只在本機�
     'financials',
     'compare',
   ])
-  assert.deepEqual(idsOf(TWSE, false), ['overview', 'valuation', 'revenue', 'eps'])
-  assert.deepEqual(idsOf({ market: 'twse', kind: 'etf' }, true), [
+  assert.deepEqual(idsOf(TWSE, 'public'), ['overview', 'valuation', 'revenue', 'eps'])
+  assert.deepEqual(idsOf({ market: 'twse', kind: 'etf' }, 'local'), [
     'overview',
     'institutional',
     'margin',
@@ -94,17 +94,46 @@ test('每種股票只顯示有資料的分頁，上市三大法人只在本機�
     'profile',
     'compare',
   ])
-  assert.ok(!idsOf({ market: 'twse', kind: 'etf' }, false).includes('profile'))
+  assert.ok(!idsOf({ market: 'twse', kind: 'etf' }, 'public').includes('profile'))
   // 上櫃股票的三大法人有開放資料，公開版也能顯示
-  assert.ok(idsOf({ market: 'tpex', kind: 'stock' }, false).includes('institutional'))
-  assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, true), ['overview', 'dividends', 'compare'])
-  assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, false), ['overview'])
+  assert.ok(idsOf({ market: 'tpex', kind: 'stock' }, 'public').includes('institutional'))
+  assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, 'local'), ['overview', 'dividends', 'compare'])
+  assert.deepEqual(idsOf({ market: 'us', kind: 'stock' }, 'public'), ['overview'])
+})
+
+test('打開 FinMind 的公開版有美股和 ETF 比較，沒有投資組合和美股指數', () => {
+  const open = (hash) => parseRoute(hash, 'open')
+  assert.deepEqual(open('#AAPL'), stock('AAPL'))
+  assert.deepEqual(open('#/etf'), { page: 'etf' })
+  assert.deepEqual(open('#/watchlist/us'), { page: 'watchlist', market: 'us' })
+  assert.equal(open('#0050?from=etf').from, 'etf')
+  assert.equal(open('#0050?from=portfolio').from, undefined)
+  for (const hash of ['#/portfolio', '#/recurring', '#/dividends', '#/index/sp500', '#/index/usdtwd', '#%5EGSPC']) {
+    assert.deepEqual(open(hash), { page: 'home' }, hash)
+  }
+})
+
+test('打開 FinMind 的公開版多了融資融券、股利和財報，美股只有走勢圖', () => {
+  assert.deepEqual(idsOf(TWSE, 'open'), [
+    'overview',
+    'valuation',
+    'revenue',
+    'eps',
+    'margin',
+    'dividends',
+    'financials',
+  ])
+  assert.ok(idsOf({ market: 'tpex', kind: 'stock' }, 'open').includes('institutional'))
+  assert.deepEqual(idsOf({ market: 'twse', kind: 'etf' }, 'open'), ['overview', 'margin', 'dividends'])
+  for (const kind of ['stock', 'etf']) {
+    assert.deepEqual(idsOf({ market: 'us', kind, code: 'VOO' }, 'open', true), ['overview'])
+  }
 })
 
 test('美股的本益比、EPS 和財報，設定 key 後才顯示', () => {
   const us = (kind, code) => ({ market: 'us', kind, code })
-  assert.deepEqual(idsOf(us('stock', 'AAPL'), true, false), ['overview', 'dividends', 'compare'])
-  assert.deepEqual(idsOf(us('stock', 'AAPL'), true, true), [
+  assert.deepEqual(idsOf(us('stock', 'AAPL'), 'local', false), ['overview', 'dividends', 'compare'])
+  assert.deepEqual(idsOf(us('stock', 'AAPL'), 'local', true), [
     'overview',
     'valuation',
     'eps',
@@ -112,12 +141,12 @@ test('美股的本益比、EPS 和財報，設定 key 後才顯示', () => {
     'financials',
     'compare',
   ])
-  assert.deepEqual(idsOf(us('etf', 'QQQ'), true, true), ['overview', 'dividends', 'profile', 'compare'])
-  assert.deepEqual(idsOf(us('stock', '^GSPC'), true, true), ['overview', 'dividends', 'compare'])
+  assert.deepEqual(idsOf(us('etf', 'QQQ'), 'local', true), ['overview', 'dividends', 'profile', 'compare'])
+  assert.deepEqual(idsOf(us('stock', '^GSPC'), 'local', true), ['overview', 'dividends', 'compare'])
 })
 
 test('每個功能都有不重複的建議問題', () => {
-  const views = idsOf(TWSE, true)
+  const views = idsOf(TWSE, 'local')
   const lists = [
     ...views.map((id) => suggestionsFor(TWSE, id, views)),
     ETF_SUGGESTIONS,
@@ -131,8 +160,8 @@ test('每個功能都有不重複的建議問題', () => {
 })
 
 test('「整理近況重點」只要求說明有資料的項目', () => {
-  const ask = (stock, isLocal) => suggestionsFor(stock, 'overview', idsOf(stock, isLocal))[0].question
-  assert.match(ask(TWSE, true), /本益比、營收、EPS、三大法人、配息/)
-  assert.doesNotMatch(ask(TWSE, false), /三大法人|配息/)
-  assert.match(ask({ market: 'us', kind: 'stock' }, true), /依序說明股價與均線、配息，/)
+  const ask = (stock, edition) => suggestionsFor(stock, 'overview', idsOf(stock, edition))[0].question
+  assert.match(ask(TWSE, 'local'), /本益比、營收、EPS、三大法人、配息/)
+  assert.doesNotMatch(ask(TWSE, 'public'), /三大法人|配息/)
+  assert.match(ask({ market: 'us', kind: 'stock' }, 'local'), /依序說明股價與均線、配息，/)
 })

@@ -6,6 +6,7 @@ import { daysBefore, monthsBefore, todayInTaipei } from './dates.ts'
 import {
   inferUsDividends,
   toSplitAdjusted,
+  toSplitAdjustedDividends,
   unexplainedHalts,
   withAdjustedCloses,
   type DividendRecord,
@@ -181,12 +182,20 @@ const loadPriceRecords = createLoader<PriceRecord>({
   periodOf: (row) => row.date,
 })
 
-/** 美股只有 FinMind 一個來源，由本機資料服務查詢並存檔 */
+/** 美股只有 FinMind 一個來源 */
 async function loadUsPrices(code: string, startDate: string): Promise<Loaded<DailyPrice>> {
-  if (!IS_LOCAL) return { rows: [] }
+  if (!USES_FINMIND) return { rows: [] }
   const { fetchUsPrices } = await loadUsModule()
   return { rows: toDailyPrices(await fetchUsPrices(code, startDate)) }
 }
+
+const publicSplits = createCache<SplitRecord[] | null>()
+/**
+ * 公開版的股價和股利都換算成分割後的單位，和本機版不同。
+ * 查不到分割紀錄時記住 null，兩者才會一起維持原本的單位。
+ */
+const loadPublicSplits = (code: string): Promise<SplitRecord[] | null> =>
+  publicSplits(code, () => fetchSplits(code).catch(() => null))
 
 // 合併完才判斷漲跌，因為需要前一個交易日的收盤價
 export const loadPrices: Loader<DailyPrice> = async (...request) => {
@@ -195,7 +204,7 @@ export const loadPrices: Loader<DailyPrice> = async (...request) => {
   // 公開版直接顯示換算過的股價。查不到分割紀錄時維持原價，畫面下方的說明會跟著改變
   const [loaded, splits] = await Promise.all([
     loadPriceRecords(...request),
-    IS_OPEN_PUBLIC && request[2] ? fetchSplits(code).catch(() => null) : null,
+    IS_OPEN_PUBLIC && request[2] ? loadPublicSplits(code) : null,
   ])
   if (!loaded) return null
   const rows = markEmerging(toDailyPrices(loaded.rows))
@@ -300,14 +309,18 @@ export const loadEps: Loader<QuarterlyEps> = async (...request) => {
 const DIVIDEND_CHECK_DAYS = 45
 
 /**
- * 除權息紀錄。只在本機版使用。
+ * 除權息紀錄。沒有打開 FinMind 的公開版沒有這項資料。
  * 台股存檔之後的日子，漲跌都有參考價就代表沒有除權息，不必花查詢次數。美股由還原價推算。
  */
 export const loadDividends: Loader<DividendRecord> = async (code, startDate) => {
-  if (!IS_LOCAL) return { rows: [] }
+  if (!USES_FINMIND) return { rows: [] }
   if (isUsCode(code)) {
     const { rows } = await loadUsPrices(code, startDate)
     return { rows: inferUsDividends(rows) }
+  }
+  if (IS_OPEN_PUBLIC) {
+    const [dividends, splits] = await Promise.all([fetchDividends(code, startDate), loadPublicSplits(code)])
+    return { rows: splits ? toSplitAdjustedDividends(dividends, splits) : dividends }
   }
   const history = await loadHistoryFile(code).catch(() => null)
   if (!history?.dividends) return { rows: await fetchDividends(code, startDate) }
@@ -323,12 +336,16 @@ export const loadDividends: Loader<DividendRecord> = async (code, startDate) => 
   return { rows: mergeRows(newer, saved, (row) => row.date) }
 }
 
-/** 股票分割、面額變更和減資。美股的收盤價已經依分割調整，不需要 */
+/**
+ * 計算還原價要用的股票分割、面額變更和減資。美股的收盤價已經依分割調整，不需要。
+ * 公開版的股價已經換算過分割，所以只列出減資。
+ */
 export const loadSplits: Loader<SplitRecord> = async (code, startDate) => {
-  if (!IS_LOCAL || isUsCode(code)) return { rows: [] }
+  if (!USES_FINMIND || isUsCode(code)) return { rows: [] }
+  if (IS_OPEN_PUBLIC && !(await loadPublicSplits(code))) throw new Error('查不到股票分割紀錄。')
   const [splits, history] = await Promise.all([
-    fetchSplits(code),
-    loadHistoryFile(code).catch(() => null),
+    IS_OPEN_PUBLIC ? [] : fetchSplits(code),
+    IS_LOCAL ? loadHistoryFile(code).catch(() => null) : null,
   ])
   if (history?.reductions) return { rows: [...splits, ...savedReductions(history)] }
   const [prices, dividends] = await Promise.all([
@@ -341,18 +358,19 @@ export const loadSplits: Loader<SplitRecord> = async (code, startDate) => {
   return { rows: [...splits, ...(await fetchReductions(code, startDate))] }
 }
 
-/** 融資融券。證交所和櫃買中心的開放資料只有最新一天，所以只在本機版提供 */
+/** 融資融券。證交所和櫃買中心的開放資料只有最新一天，所以向 FinMind 查詢 */
 export const loadMargin: Loader<MarginDay> = async (code, startDate) =>
-  IS_LOCAL ? { rows: await fetchMargin(code, startDate) } : { rows: [] }
+  USES_FINMIND ? { rows: await fetchMargin(code, startDate) } : { rows: [] }
 
 /** 損益表和資產負債表。存檔有損益表時，仍然要查詢之後的新一季 */
 export const loadFinancials: Loader<FinancialQuarter> = async (code, startDate) => {
-  if (!IS_LOCAL) return { rows: [] }
+  if (!USES_FINMIND) return { rows: [] }
   if (isUsCode(code)) {
+    if (!IS_LOCAL) return { rows: [] }
     const { fetchUsFinancials } = await loadUsFundamentals()
     return { rows: (await fetchUsFinancials(code)).filter(({ date }) => date >= startDate) }
   }
-  const history = await loadHistoryFile(code).catch(() => null)
+  const history = IS_LOCAL ? await loadHistoryFile(code).catch(() => null) : null
   const saved = history ? savedStatements(history).filter(({ date }) => date >= startDate) : []
   const [income, sheets] = await Promise.all([
     // 季報在季後 45 到 90 天公布，最新一季還不到 135 天就不會有更新的
@@ -380,7 +398,7 @@ export interface AdjustedPrices {
 const adjustedPrices = createCache<AdjustedPrices>(undefined, ({ incomplete }) => !incomplete)
 
 /**
- * 股價、除權息和還原價一次載入，給 ETF 比較和投資組合使用。只在本機版使用。
+ * 股價、除權息和還原價一次載入，給 ETF 比較、自選股表格和投資組合使用。
  * 只需要最近幾個月時指定 months，比較快。
  */
 export const loadAdjustedPrices = (

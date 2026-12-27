@@ -28,6 +28,7 @@ import { trailingYield, type PeriodId } from './performance.ts'
 import type { Holding, Totals } from './portfolio.ts'
 import {
   adjustmentDates,
+  isSplitAdjusted,
   changePercent,
   movingAverage,
   performanceSince,
@@ -159,7 +160,7 @@ function pricePart(prices: DailyPrice[], { code }: Named): string {
   const recent = prices.slice(-PRICE_DAYS)
   const averageVolume = recent.reduce((sum, price) => sum + price.volume, 0) / recent.length
 
-  return `資料日期：${latest.date}${isUs ? '（美東時間）' : ''}。單位為${unit}，${isUs ? '股價已依股票分割調整，沒有還原配息' : '股價未還原除權息'}。
+  return `資料日期：${latest.date}${isUs ? '（美東時間）' : ''}。單位為${unit}，${isUs ? '股價已依股票分割調整，沒有還原配息' : isSplitAdjusted(prices) ? '股價和成交量已依股票分割調整，沒有還原除權息' : '股價未還原除權息'}。
 
 - 收盤價：${formatPrice(latest.close)} ${unit}，${formatChange(latest.change, changePercent(latest))}
 ${averages.join('\n')}

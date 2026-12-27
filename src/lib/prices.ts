@@ -109,6 +109,12 @@ export const toAdjusted = (prices: DailyPrice[]): DailyPrice[] =>
     }
   })
 
+/** 開高低收都已經換算成分割後的單位，但沒有還原除權息。見 dividends.ts 的 toSplitAdjusted */
+export const isSplitAdjusted = (prices: DailyPrice[]) => {
+  const latest = prices.at(-1)
+  return latest?.splitClose !== undefined && latest.adjClose === undefined
+}
+
 /** 近 1 年盤中最高和最低的那兩天 */
 export function yearRange(prices: DailyPrice[]) {
   const start = monthsBefore(prices.at(-1)!.date, 12)

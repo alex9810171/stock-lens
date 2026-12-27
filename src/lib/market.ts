@@ -5,6 +5,7 @@ import { createCache } from './cache.ts'
 import { daysBefore, monthsBefore, todayInTaipei } from './dates.ts'
 import {
   inferUsDividends,
+  toSplitAdjusted,
   unexplainedHalts,
   withAdjustedCloses,
   type DividendRecord,
@@ -51,7 +52,7 @@ import { loadMarketFile } from './marketFile.ts'
 import { MARKET_INDEXES } from './marketIndexes.ts'
 import { isUsCode } from './markets.ts'
 import { markEmerging, toDailyPrices, type DailyPrice, type PriceRecord } from './prices.ts'
-import { IS_LOCAL, USES_FINMIND } from './source.ts'
+import { IS_LOCAL, IS_OPEN_PUBLIC, USES_FINMIND } from './source.ts'
 import { toFinancials, type FinancialQuarter } from './statements.ts'
 import {
   storedEps,
@@ -191,8 +192,14 @@ async function loadUsPrices(code: string, startDate: string): Promise<Loaded<Dai
 export const loadPrices: Loader<DailyPrice> = async (...request) => {
   const [code, startDate] = request
   if (isUsCode(code)) return loadUsPrices(code, startDate)
-  const loaded = await loadPriceRecords(...request)
-  return loaded && { ...loaded, rows: markEmerging(toDailyPrices(loaded.rows)) }
+  // 公開版直接顯示換算過的股價。查不到分割紀錄時維持原價，畫面下方的說明會跟著改變
+  const [loaded, splits] = await Promise.all([
+    loadPriceRecords(...request),
+    IS_OPEN_PUBLIC && request[2] ? fetchSplits(code).catch(() => null) : null,
+  ])
+  if (!loaded) return null
+  const rows = markEmerging(toDailyPrices(loaded.rows))
+  return { ...loaded, rows: splits ? toSplitAdjusted(rows, splits) : rows }
 }
 
 /** 開放資料的大盤指數，沒有成交金額。來源沒有漲跌，用前一天的收盤價計算 */

@@ -18,6 +18,7 @@ import { lotSizeOf, unitOf } from '../lib/markets.ts'
 import { inCurrentShares, maxDrawdown, periodStart, returnSince } from '../lib/performance.ts'
 import {
   changePercent,
+  isSplitAdjusted,
   movingAverage,
   toAdjusted,
   yearRange,
@@ -284,7 +285,7 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
       )}
       note={
         <>
-          {noteOf(stock, useAdjusted ? prices[0]!.date : null)}
+          {noteOf(stock, useAdjusted ? prices[0]!.date : null, isSplitAdjusted(original))}
           {bars[firstVisible]!.from < listedOn &&
             `${listedOn} 以前是興櫃，沒有開盤價，K 線只畫出高低價和收盤價。`}
           {options.dividends && describeDividends(dividends, original, rangeStart, stock)}
@@ -294,12 +295,13 @@ function Details({ stock, sources, prices: original }: Props & { prices: DailyPr
   )
 }
 
-/** adjustedFrom 是還原價的第一天，顯示原價時是 null */
-function noteOf({ market }: Stock, adjustedFrom: string | null): string {
+/** adjustedFrom 是還原價的第一天，顯示原價時是 null。splitOnly 代表只換算了分割 */
+function noteOf({ market }: Stock, adjustedFrom: string | null, splitOnly: boolean): string {
   const candle = '空心是收漲，實心是收跌（與開盤相比）。'
   if (adjustedFrom) {
     return `${candle}目前是還原價，已把過去的配息和分割算進去，和當時的成交價不同。紀錄從 ${adjustedFrom} 起才完整，更早的不列出。`
   }
+  if (splitOnly) return `${candle}股價和成交量已換算成股票分割後的單位，除權息或減資時仍會跳空。`
   return market === 'us'
     ? `${candle}日期是美東時間。股價已依分割調整，配息沒有還原。`
     : `${candle}股價未還原，除權息或分割時會跳空。`

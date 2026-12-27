@@ -129,6 +129,39 @@ export function withAdjustedCloses(
     .reverse()
 }
 
+/**
+ * 把分割前的股價、漲跌和成交量換算成現在的單位，沒有還原除權息。公開版使用，和美股的股價相同。
+ * 恢復交易那天的漲跌，改成和分割後的參考價相比。有 splitClose 就代表已經換算過。
+ */
+export function toSplitAdjusted(prices: DailyPrice[], splits: SplitRecord[]): DailyPrice[] {
+  const events = splits.filter(isValid).sort((a, b) => (a.date < b.date ? 1 : -1))
+  let factor = 1
+  let next = 0
+  return prices
+    .toReversed()
+    .map((price) => {
+      while (next < events.length && events[next]!.date > price.date) {
+        factor *= events[next]!.after / events[next]!.before
+        next += 1
+      }
+      const resumed = events[next]?.date === price.date ? events[next] : undefined
+      const change = resumed ? price.close - resumed.after : price.change
+      const close = price.close * factor
+      return {
+        ...price,
+        open: price.open * factor,
+        high: price.high * factor,
+        low: price.low * factor,
+        close,
+        volume: Math.round(price.volume / factor),
+        change: change === null ? null : change * factor,
+        adjusted: price.adjusted && !resumed,
+        splitClose: close,
+      }
+    })
+    .reverse()
+}
+
 /** 美股價格 1 元以上只有小數 2 位，未滿 1 元有 6 位。這是四捨五入造成的最大誤差 */
 const roundingError = (value: number) => (value < 1 ? 5e-7 : 0.005)
 

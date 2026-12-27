@@ -18,6 +18,9 @@ type Meta = ImportMeta & { env?: BuildEnv }
 // 直接寫出 import.meta.env.DEV，建置公開版時才會換成 false，並移除只有本機版使用的程式
 export const IS_LOCAL = (import.meta as Meta).env?.DEV === true
 export const USES_FINMIND = allowsFinmind((import.meta as Meta).env)
+/** 打開了 FinMind 開關的公開版。同樣直接寫出環境變數，沒有打開時才會移除分割紀錄的查詢 */
+export const IS_OPEN_PUBLIC =
+  !IS_LOCAL && (import.meta as Meta).env?.VITE_PUBLIC_FINMIND === 'true'
 
 /** 寫在給 AI 的文字裡 */
 export const SOURCE_NAME = USES_FINMIND ? 'FinMind，以及臺灣證券交易所和證券櫃檯買賣中心開放資料'

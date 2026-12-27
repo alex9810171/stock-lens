@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   adjustedSince,
   inferUsDividends,
+  toSplitAdjusted,
   unexplainedHalts,
   withAdjustedCloses,
 } from '../src/lib/dividends.ts'
@@ -13,7 +14,7 @@ import {
   returnSince,
   trailingYield,
 } from '../src/lib/performance.ts'
-import { toAdjusted } from '../src/lib/prices.ts'
+import { changePercent, isSplitAdjusted, toAdjusted } from '../src/lib/prices.ts'
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`)
 const price = (date, close, extra = {}) => ({
@@ -47,6 +48,35 @@ test('還原價：股價漲跌只還原分割，含息報酬另外還原股利',
   near(returnSince(adjusted, '2026-01-02', true), (30 / 23.75 - 1) * 100)
   near(returnSince(adjusted, '2026-01-02', true), 26.315789473684203)
   assert.equal(returnSince(adjusted, '2025-12-31', true), null)
+})
+
+test('只換算分割：開高低收、漲跌和成交量都改成現在的單位，除權息不變', () => {
+  const raw = [
+    price('2026-03-02', 95, { change: -5 }),
+    // 面額變更的來源沒有漲跌，分割前一天收盤 96，參考價 24
+    price('2026-06-01', 25.2, { change: null, adjusted: true }),
+    price('2026-12-24', 30, { change: 1 }),
+  ]
+  const [before, resumed, latest] = toSplitAdjusted(raw, splits)
+  assert.deepEqual([before.open, before.high, before.low, before.close], [23.75, 24, 23.5, 23.75])
+  assert.deepEqual([before.change, before.volume], [-1.25, 4000])
+  near(changePercent(before), changePercent(raw[0]))
+  near(resumed.change, 1.2)
+  assert.equal(resumed.adjusted, false)
+  assert.deepEqual({ ...latest, splitClose: undefined }, { ...raw[2], splitClose: undefined })
+
+  assert.ok(isSplitAdjusted(toSplitAdjusted(raw, [])))
+  assert.ok(!isSplitAdjusted(raw))
+  assert.ok(!isSplitAdjusted(withAdjustedCloses(raw, dividends, splits)))
+})
+
+test('連續分割和反分割時，比例要相乘', () => {
+  const twice = [...splits, { date: '2026-09-01', before: 10, after: 40 }]
+  assert.deepEqual(
+    toSplitAdjusted([price('2026-01-02', 100), price('2026-07-01', 25), price('2026-12-24', 90)], twice)
+      .map(({ close, volume }) => [close, volume]),
+    [[100, 1000], [100, 250], [90, 1000]],
+  )
 })
 
 test('除息日當天買進不能領到股利', () => {

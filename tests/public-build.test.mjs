@@ -42,7 +42,6 @@ const LOCAL_ONLY = {
   需要個人key的服務: ['etf-details', 'INCOME_STATEMENT', '先前的問答', '投信投顧公會', '前十大持股'],
   需要授權的資料: [
     'TaiwanStockDividendResult',
-    'TaiwanStockSplitPrice',
     'TaiwanStockBalanceSheet',
     'TaiwanStockMarginPurchaseShortSale',
     'TaiwanExchangeRate',
@@ -61,5 +60,7 @@ for (const [name, env] of [
     for (const [kind, words] of Object.entries(LOCAL_ONLY)) {
       for (const word of words) assert.ok(!text.includes(word), `${kind}出現在公開版：${word}`)
     }
+    // 分割紀錄用來換算歷史股價，只有打開開關時才查詢
+    assert.equal(text.includes('TaiwanStockSplitPrice'), env === 'true')
   })
 }

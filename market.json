@@ -39,7 +39,7 @@
 ]
 },
 "upcomingTwse":{
-"updated":"2027-01-01",
+"updated":"2027-01-02",
 "rows":[
 {"code":"00400A","name":"主動國泰動能高息","date":"2027-01-07","kind":"息","cash":null,"stock":null,"rights":null},
 {"code":"00401A","name":"主動摩根台灣鑫收","date":"2027-01-15","kind":"息","cash":null,"stock":null,"rights":null},
@@ -66,7 +66,7 @@
 ]
 },
 "upcomingTpex":{
-"updated":"2027-01-01",
+"updated":"2027-01-02",
 "rows":[
 {"code":"00836B","name":"永豐10年A公司債","date":"2026-12-23","kind":"息","cash":0.392,"stock":null,"rights":null},
 {"code":"00856B","name":"永豐1-3年美公債","date":"2026-12-23","kind":"息","cash":0.335,"stock":null,"rights":null},
